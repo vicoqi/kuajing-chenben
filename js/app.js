@@ -106,13 +106,14 @@
 
   function getClearanceProviderHelpText(provider) {
     if (!provider) return '';
-    if (provider.description) return provider.description;
     if (provider.id === 'policy_default') {
-      return '按当前政策日期自动使用默认清关费用。';
+      return provider.description || '跟随所选政策日期动态使用默认清关费用。';
     }
     var arrivalText = '到件征税清关费 €' + formatEuroAmount(provider.arrivalFeeEUR);
     var iossText = 'IOSS 清关费 €' + formatEuroAmount(provider.iossFeeEUR);
-    return arrivalText + '，' + iossText + '。';
+    var feeText = arrivalText + '，' + iossText + '。';
+    if (provider.description) return provider.description + '（' + feeText + '）';
+    return feeText;
   }
 
   function populateClearanceProviderHelp(clearanceProviders) {
@@ -120,9 +121,15 @@
     if (!popover) return;
 
     popover.innerHTML = '';
+    var tip = document.createElement('div');
+    tip.textContent = '说明：渠道只影响清关代办费，不改变关税率与 VAT 税率。';
+    popover.appendChild(tip);
+
     var providers = clearanceProviders || [];
     if (!providers.length) {
-      popover.innerHTML = '<div>政策默认：按当前政策日期自动使用默认清关费用。</div>';
+      var fallbackRow = document.createElement('div');
+      fallbackRow.textContent = '政策默认：按当前政策日期自动使用默认清关费用。';
+      popover.appendChild(fallbackRow);
       return;
     }
 
@@ -150,17 +157,31 @@
     var popover = document.getElementById(popoverId);
     if (!helpBtn || !popover) return;
 
+    function closeOtherPopovers() {
+      var allPopovers = document.querySelectorAll('.help-popover');
+      allPopovers.forEach(function(otherPopover) {
+        if (otherPopover === popover) return;
+        otherPopover.hidden = true;
+        var controller = document.querySelector('[aria-controls="' + otherPopover.id + '"]');
+        if (controller) {
+          controller.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
     function closePopover() {
       popover.hidden = true;
       helpBtn.setAttribute('aria-expanded', 'false');
     }
 
     function openPopover() {
+      closeOtherPopovers();
       popover.hidden = false;
       helpBtn.setAttribute('aria-expanded', 'true');
     }
 
     helpBtn.addEventListener('click', function(event) {
+      event.preventDefault();
       event.stopPropagation();
       if (popover.hidden) {
         openPopover();

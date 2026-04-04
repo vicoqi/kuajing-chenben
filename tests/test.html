@@ -284,6 +284,57 @@
           approx(result.vat, (100 + 8) * 0.20, 0.1));
     })();
 
+    // Test 10: policy_default 应动态跟随政策默认清关费，不走渠道固定覆盖
+    (function testPolicyDefaultDynamicFee() {
+      const dynamicRules = {
+        ...mockRules,
+        clearanceProviders: [
+          { id: 'policy_default', name: '政策默认', arrivalFeeEUR: 99, iossFeeEUR: 88 },
+          { id: 'express', name: '商业快递（参考）', arrivalFeeEUR: 8, iossFeeEUR: 2 }
+        ],
+        policyTimeline: [{
+          effectiveFrom: '2026-01-01',
+          thresholdBasis: 'item_only',
+          dutyThresholdEUR: 150,
+          dutyRateAboveThreshold: 0.05,
+          dutyBaseIncludesShipping: true,
+          customsClearanceFeeArrivalEUR: 4,
+          customsClearanceFeeIossEUR: 1,
+          vatBaseIncludesCustomsClearanceFee: true
+        }]
+      };
+
+      const arrivalResult = window.Calculator.calculate({
+        itemValue: 100,
+        shipping: 0,
+        currency: 'EUR',
+        country: 'FR',
+        paymentMethod: 'wise',
+        taxMode: 'arrival',
+        clearanceProvider: 'policy_default',
+        calculationDate: '2026-04-04',
+        rates: mockRates,
+        rules: dynamicRules
+      });
+      log('policy_default + 到件征税应取政策费 4 EUR: got ' + arrivalResult.customsFee.toFixed(2),
+          approx(arrivalResult.customsFee, 4, 0.01));
+
+      const iossResult = window.Calculator.calculate({
+        itemValue: 100,
+        shipping: 0,
+        currency: 'EUR',
+        country: 'FR',
+        paymentMethod: 'wise',
+        taxMode: 'ioss',
+        clearanceProvider: 'policy_default',
+        calculationDate: '2026-04-04',
+        rates: mockRates,
+        rules: dynamicRules
+      });
+      log('policy_default + IOSS 应取政策费 1 EUR: got ' + iossResult.customsFee.toFixed(2),
+          approx(iossResult.customsFee, 1, 0.01));
+    })();
+
     // Summary
     const summary = document.createElement('h2');
     summary.textContent = passed + ' passed, ' + failed + ' failed';

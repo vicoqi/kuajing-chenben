@@ -53,9 +53,9 @@
     { "id": "hs_code", "name": "按 HS Code 估算" }
   ],
   "clearanceProviders": [
-    { "id": "policy_default", "name": "政策默认", "description": "按当前政策日期自动采用默认清关费。", "arrivalFeeEUR": 3, "iossFeeEUR": 0 },
-    { "id": "postal", "name": "邮政渠道（参考）", "description": "常见邮政类线路，通常清关服务费较低。", "arrivalFeeEUR": 3, "iossFeeEUR": 0 },
-    { "id": "express", "name": "商业快递（参考）", "description": "商业快递类线路，通常时效更快但清关服务费更高。", "arrivalFeeEUR": 8, "iossFeeEUR": 2 }
+    { "id": "policy_default", "name": "政策默认", "description": "跟随所选政策日期动态使用默认清关费。" },
+    { "id": "postal", "name": "邮政渠道（参考）", "description": "常见邮政类线路，费用更低、时效通常偏慢，适合低客单商品。", "arrivalFeeEUR": 3, "iossFeeEUR": 0 },
+    { "id": "express", "name": "商业快递（参考）", "description": "商业快递类线路，时效更快但服务费更高，适合时效敏感订单。", "arrivalFeeEUR": 8, "iossFeeEUR": 2 }
   ],
   "hsDutyRates": {
     "4202": 0.08,

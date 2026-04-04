@@ -180,7 +180,10 @@ window.Calculator = {
     var clearanceConfig = clearanceProviders.find(function(provider) {
       return provider.id === clearanceProvider;
     });
-    if (clearanceConfig) {
+    var useProviderOverride = clearanceConfig &&
+      clearanceConfig.id !== 'policy_default' &&
+      clearanceConfig.followPolicy !== true;
+    if (useProviderOverride) {
       customsFeeArrivalEUR = asNumber(clearanceConfig.arrivalFeeEUR, customsFeeArrivalEUR);
       customsFeeIossEUR = asNumber(clearanceConfig.iossFeeEUR, customsFeeIossEUR);
     }
