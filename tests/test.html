@@ -34,6 +34,27 @@
 
     // Mock rates: 1 EUR = 7.85 CNY, so 1 CNY = 1/7.85 EUR
     const mockRates = { EUR: 1, CNY: 7.85, USD: 1.08, GBP: 0.86, JPY: 164.5, HKD: 8.45 };
+    const mockRules = {
+      countries: CONFIG.countries,
+      currencies: CONFIG.currencies,
+      paymentMethods: CONFIG.paymentMethods,
+      dutyModes: [
+        { id: 'policy', name: '按政策估算' },
+        { id: 'manual_rate', name: '手动输入关税率' },
+        { id: 'hs_code', name: '按 HS Code 估算' }
+      ],
+      clearanceProviders: [
+        { id: 'policy_default', name: '政策默认', arrivalFeeEUR: 3, iossFeeEUR: 0 },
+        { id: 'express', name: '商业快递（参考）', arrivalFeeEUR: 8, iossFeeEUR: 2 }
+      ],
+      hsDutyRates: {
+        '8517': 0,
+        '6203': 0.12
+      },
+      dutyThresholdEUR: CONFIG.dutyThresholdEUR,
+      dutyRate: CONFIG.dutyRate,
+      customsFeeEUR: CONFIG.customsFeeEUR
+    };
 
     // Test 1: CNY 2000 商品 + 150 运费 到德国，信用卡支付
     (function testBasicCNYtoDE() {
@@ -43,7 +64,8 @@
         currency: 'CNY',
         country: 'DE',
         paymentMethod: 'credit_card',
-        rates: mockRates
+        rates: mockRates,
+        rules: mockRules
       });
 
       const expectedDeclaredEUR = 2150 / 7.85;
@@ -73,8 +95,8 @@
       log('到手总价(CNY) ≈ 2754: got ' + result.totalInCurrency.toFixed(2),
           approx(result.totalInCurrency, expectedTotalEUR * 7.85, 5));
 
-      log('明细 breakdown 有 5 项: got ' + result.breakdown.length,
-          result.breakdown.length === 5);
+      log('明细 breakdown 有 6 项: got ' + result.breakdown.length,
+          result.breakdown.length === 6);
     })();
 
     // Test 2: 低于 150 EUR 免关税
@@ -85,7 +107,8 @@
         currency: 'EUR',
         country: 'FR',
         paymentMethod: 'wise',
-        rates: mockRates
+        rates: mockRates,
+        rules: mockRules
       });
 
       log('低于阈值关税为 0: got ' + result.duty.toFixed(2),
@@ -103,7 +126,8 @@
         currency: 'EUR',
         country: 'DE',
         paymentMethod: 'digital_bank',
-        rates: mockRates
+        rates: mockRates,
+        rules: mockRules
       });
 
       log('EUR 币种申报价值 = 210: got ' + result.declaredEUR.toFixed(2),
@@ -118,12 +142,146 @@
         currency: 'EUR',
         country: 'HU',
         paymentMethod: 'credit_card',
-        rates: mockRates
+        rates: mockRates,
+        rules: mockRules
       });
 
       const expectedVAT = (500 + 25 + 3) * 0.27;
       log('匈牙利 VAT(27%) ≈ 142.56: got ' + result.vat.toFixed(2),
           approx(result.vat, expectedVAT, 0.1));
+    })();
+
+    // Test 5: IOSS 模式应免清关代办费（按规则）
+    (function testIossModeFeeAndVATBase() {
+      const iossRules = {
+        ...mockRules,
+        policyTimeline: [{
+          effectiveFrom: '2026-01-01',
+          thresholdBasis: 'item_only',
+          dutyThresholdEUR: 150,
+          dutyRateAboveThreshold: 0.05,
+          dutyBaseIncludesShipping: true,
+          customsClearanceFeeArrivalEUR: 3,
+          customsClearanceFeeIossEUR: 0,
+          vatBaseIncludesCustomsClearanceFee: true
+        }]
+      };
+
+      const result = window.Calculator.calculate({
+        itemValue: 100,
+        shipping: 0,
+        currency: 'EUR',
+        country: 'FR',
+        paymentMethod: 'wise',
+        taxMode: 'ioss',
+        calculationDate: '2026-04-04',
+        rates: mockRates,
+        rules: iossRules
+      });
+
+      log('IOSS 模式清关代办费为 0: got ' + result.customsFee.toFixed(2),
+          approx(result.customsFee, 0, 0.01));
+      log('IOSS 模式 VAT 基数不含清关费: got ' + result.vat.toFixed(2),
+          approx(result.vat, 100 * 0.20, 0.1));
+    })();
+
+    // Test 6: 2026-07 后小包固定关税规则命中
+    (function testPolicyTimelineAfterJuly() {
+      const timelineRules = {
+        ...mockRules,
+        policyTimeline: [{
+          effectiveFrom: '2026-07-01',
+          thresholdBasis: 'item_only',
+          dutyThresholdEUR: 0,
+          dutyRateAboveThreshold: 0.05,
+          dutyBaseIncludesShipping: true,
+          smallParcelMaxItemValueEUR: 150,
+          smallParcelFixedDutyEUR: 2,
+          customsClearanceFeeArrivalEUR: 3,
+          customsClearanceFeeIossEUR: 0,
+          vatBaseIncludesCustomsClearanceFee: true
+        }]
+      };
+
+      const result = window.Calculator.calculate({
+        itemValue: 100,
+        shipping: 0,
+        currency: 'EUR',
+        country: 'FR',
+        paymentMethod: 'wise',
+        taxMode: 'arrival',
+        calculationDate: '2026-07-10',
+        rates: mockRates,
+        rules: timelineRules
+      });
+
+      log('2026-07 后关税应含固定 2EUR + 比例税: got ' + result.duty.toFixed(2),
+          approx(result.duty, 7, 0.1));
+      log('2026-07 后总价应反映新规则: got ' + result.totalEUR.toFixed(2),
+          approx(result.totalEUR, 132.53, 0.2));
+    })();
+
+    // Test 7: 手动关税率应覆盖政策关税率
+    (function testManualDutyRate() {
+      const result = window.Calculator.calculate({
+        itemValue: 200,
+        shipping: 0,
+        currency: 'EUR',
+        country: 'FR',
+        paymentMethod: 'wise',
+        dutyMode: 'manual_rate',
+        manualDutyRate: 10,
+        taxMode: 'arrival',
+        rates: mockRates,
+        rules: mockRules
+      });
+
+      log('手动关税率 10% 命中: got ' + (result.dutyRate * 100).toFixed(1) + '%',
+          approx(result.dutyRate, 0.10, 0.001));
+      log('手动关税额应为 20: got ' + result.duty.toFixed(2),
+          approx(result.duty, 20, 0.1));
+    })();
+
+    // Test 8: HS Code 命中应覆盖政策关税率
+    (function testHsDutyRate() {
+      const result = window.Calculator.calculate({
+        itemValue: 200,
+        shipping: 0,
+        currency: 'EUR',
+        country: 'FR',
+        paymentMethod: 'wise',
+        dutyMode: 'hs_code',
+        hsCode: '851712',
+        taxMode: 'arrival',
+        rates: mockRates,
+        rules: mockRules
+      });
+
+      log('HS Code 命中前缀 8517: got ' + (result.hsMatchedPrefix || 'none'),
+          result.hsMatchedPrefix === '8517');
+      log('HS Code 命中 0% 关税: got ' + result.duty.toFixed(2),
+          approx(result.duty, 0, 0.01));
+    })();
+
+    // Test 9: 清关渠道应覆盖清关代办费
+    (function testClearanceProviderFee() {
+      const result = window.Calculator.calculate({
+        itemValue: 100,
+        shipping: 0,
+        currency: 'EUR',
+        country: 'FR',
+        paymentMethod: 'wise',
+        dutyMode: 'policy',
+        taxMode: 'arrival',
+        clearanceProvider: 'express',
+        rates: mockRates,
+        rules: mockRules
+      });
+
+      log('商业快递渠道清关费应为 8 EUR: got ' + result.customsFee.toFixed(2),
+          approx(result.customsFee, 8, 0.01));
+      log('清关费变化应影响 VAT: got ' + result.vat.toFixed(2),
+          approx(result.vat, (100 + 8) * 0.20, 0.1));
     })();
 
     // Summary

@@ -5,7 +5,7 @@ window.RateService = {
   _cache: null,
   _isLive: false,
 
-  fetchRates: function() {
+  fetchRates: function(fallbackRates) {
     var self = this;
 
     if (self._cache) {
@@ -28,7 +28,7 @@ window.RateService = {
       })
       .catch(function(err) {
         console.warn('汇率 API 请求失败，使用 fallback 汇率:', err.message);
-        self._cache = CONFIG.fallbackRates;
+        self._cache = fallbackRates || (window.CONFIG && window.CONFIG.fallbackRates) || { EUR: 1 };
         self._isLive = false;
         return { rates: self._cache, isLive: false };
       });

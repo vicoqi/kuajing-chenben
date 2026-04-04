@@ -45,8 +45,64 @@
       </div>
 
       <div class="form-group">
+        <label class="form-label" for="calc-date">📅 政策日期</label>
+        <select id="calc-date" class="form-select"></select>
+      </div>
+
+      <div class="form-group">
         <label class="form-label" for="payment">💳 支付渠道</label>
         <select id="payment" class="form-select"></select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="tax-mode">🧾 税务模式</label>
+        <select id="tax-mode" class="form-select"></select>
+      </div>
+
+      <div class="form-group">
+        <div class="label-with-help">
+          <label class="form-label" for="duty-mode">🛃 关税模式</label>
+          <button
+            type="button"
+            class="help-btn"
+            id="duty-help-btn"
+            aria-label="查看关税模式说明"
+            aria-expanded="false"
+            aria-controls="duty-help-popover"
+          >?</button>
+        </div>
+        <div class="help-popover" id="duty-help-popover" hidden>
+          <div>按政策估算：使用当前政策日期对应规则自动计算。</div>
+          <div>手动输入关税率：按你输入税率覆盖政策税率。</div>
+          <div>按 HS Code 估算：按 HS 编码前缀匹配关税率，未命中回退政策。</div>
+        </div>
+        <select id="duty-mode" class="form-select"></select>
+      </div>
+
+      <div class="form-group" id="manual-duty-group" style="display: none;">
+        <label class="form-label" for="manual-duty-rate">手动关税率 (%)</label>
+        <input type="number" id="manual-duty-rate" class="form-input" min="0" step="0.01" inputmode="decimal">
+      </div>
+
+      <div class="form-group" id="hs-code-group" style="display: none;">
+        <label class="form-label" for="hs-code">HS Code</label>
+        <input type="text" id="hs-code" class="form-input" placeholder="例如 6203 或 851712">
+      </div>
+
+      <div class="form-group">
+        <div class="label-with-help">
+          <label class="form-label" for="clearance-provider">📦 清关渠道</label>
+          <button
+            type="button"
+            class="help-btn"
+            id="clearance-help-btn"
+            aria-label="查看清关渠道说明"
+            aria-expanded="false"
+            aria-controls="clearance-help-popover"
+          >?</button>
+        </div>
+        <div class="help-popover" id="clearance-help-popover" hidden></div>
+        <select id="clearance-provider" class="form-select"></select>
       </div>
 
       <div class="result-card" id="floating-bar">

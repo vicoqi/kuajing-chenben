@@ -6,28 +6,244 @@
 
   var state = {
     rates: null,
-    isLive: false
+    isLive: false,
+    rules: null
   };
 
-  var COLORS = ['#3b82f6', '#60a5fa', '#f59e0b', '#ef4444', '#8b5cf6'];
+  var COLORS = ['#3b82f6', '#60a5fa', '#f59e0b', '#ef4444', '#8b5cf6', '#14b8a6'];
 
-  function init() {
-    populateDropdowns();
-    bindEvents();
-    RateService.fetchRates().then(function(result) {
-      state.rates = result.rates;
-      state.isLive = result.isLive;
-      if (!result.isLive) {
-        document.getElementById('rate-warning').style.display = 'block';
+  function getTodayLocalISODate() {
+    var now = new Date();
+    var year = now.getFullYear();
+    var month = String(now.getMonth() + 1).padStart(2, '0');
+    var day = String(now.getDate()).padStart(2, '0');
+    return year + '-' + month + '-' + day;
+  }
+
+  function formatPolicyDate(dateStr) {
+    if (!dateStr || dateStr.length < 10) return dateStr || '';
+    return dateStr.slice(0, 4) + '年' + dateStr.slice(5, 7) + '月' + dateStr.slice(8, 10) + '日';
+  }
+
+  function populatePolicyDateOptions(rules) {
+    var dateSelect = document.getElementById('calc-date');
+    if (!dateSelect) return;
+
+    var timeline = (rules.policyTimeline || []).slice().sort(function(a, b) {
+      var aFrom = a.effectiveFrom || '';
+      var bFrom = b.effectiveFrom || '';
+      if (aFrom < bFrom) return -1;
+      if (aFrom > bFrom) return 1;
+      return 0;
+    });
+
+    dateSelect.innerHTML = '';
+
+    if (!timeline.length) {
+      var today = getTodayLocalISODate();
+      var fallbackOpt = document.createElement('option');
+      fallbackOpt.value = today;
+      fallbackOpt.textContent = formatPolicyDate(today) + '政策';
+      dateSelect.appendChild(fallbackOpt);
+      dateSelect.value = today;
+      return;
+    }
+
+    timeline.forEach(function(policy) {
+      var from = policy.effectiveFrom || getTodayLocalISODate();
+      var to = policy.effectiveTo || '';
+      var opt = document.createElement('option');
+      opt.value = from;
+      opt.textContent = to
+        ? (formatPolicyDate(from) + ' - ' + formatPolicyDate(to) + ' 政策')
+        : (formatPolicyDate(from) + ' 起政策');
+      dateSelect.appendChild(opt);
+    });
+
+    var today = getTodayLocalISODate();
+    var selected = timeline[0].effectiveFrom || today;
+    timeline.forEach(function(policy) {
+      var from = policy.effectiveFrom || '0000-01-01';
+      var to = policy.effectiveTo || '9999-12-31';
+      if (today >= from && today <= to) {
+        selected = from;
+      } else if (today >= from) {
+        selected = from;
       }
-      recalculate();
+    });
+    dateSelect.value = selected;
+  }
+
+  function getTaxModes(rules) {
+    if (rules && rules.taxModes && rules.taxModes.length) return rules.taxModes;
+    return [
+      { id: 'arrival', name: '到件征税（到货缴税）' },
+      { id: 'ioss', name: 'IOSS（下单预缴 VAT）' }
+    ];
+  }
+
+  function getDutyModes(rules) {
+    if (rules && rules.dutyModes && rules.dutyModes.length) return rules.dutyModes;
+    return [
+      { id: 'policy', name: '按政策估算' },
+      { id: 'manual_rate', name: '手动输入关税率' },
+      { id: 'hs_code', name: '按 HS Code 估算' }
+    ];
+  }
+
+  function getClearanceProviders(rules) {
+    if (rules && rules.clearanceProviders && rules.clearanceProviders.length) {
+      return rules.clearanceProviders;
+    }
+    return [
+      { id: 'policy_default', name: '政策默认' }
+    ];
+  }
+
+  function formatEuroAmount(value) {
+    return typeof value === 'number' ? value.toFixed(2) : '--';
+  }
+
+  function getClearanceProviderHelpText(provider) {
+    if (!provider) return '';
+    if (provider.description) return provider.description;
+    if (provider.id === 'policy_default') {
+      return '按当前政策日期自动使用默认清关费用。';
+    }
+    var arrivalText = '到件征税清关费 €' + formatEuroAmount(provider.arrivalFeeEUR);
+    var iossText = 'IOSS 清关费 €' + formatEuroAmount(provider.iossFeeEUR);
+    return arrivalText + '，' + iossText + '。';
+  }
+
+  function populateClearanceProviderHelp(clearanceProviders) {
+    var popover = document.getElementById('clearance-help-popover');
+    if (!popover) return;
+
+    popover.innerHTML = '';
+    var providers = clearanceProviders || [];
+    if (!providers.length) {
+      popover.innerHTML = '<div>政策默认：按当前政策日期自动使用默认清关费用。</div>';
+      return;
+    }
+
+    providers.forEach(function(provider) {
+      var row = document.createElement('div');
+      row.textContent = provider.name + '：' + getClearanceProviderHelpText(provider);
+      popover.appendChild(row);
     });
   }
 
-  function populateDropdowns() {
+  function updateDutyModeFields() {
+    var dutyMode = document.getElementById('duty-mode').value || 'policy';
+    var manualGroup = document.getElementById('manual-duty-group');
+    var hsGroup = document.getElementById('hs-code-group');
+    if (manualGroup) {
+      manualGroup.style.display = dutyMode === 'manual_rate' ? 'block' : 'none';
+    }
+    if (hsGroup) {
+      hsGroup.style.display = dutyMode === 'hs_code' ? 'block' : 'none';
+    }
+  }
+
+  function bindHelpPopover(helpBtnId, popoverId) {
+    var helpBtn = document.getElementById(helpBtnId);
+    var popover = document.getElementById(popoverId);
+    if (!helpBtn || !popover) return;
+
+    function closePopover() {
+      popover.hidden = true;
+      helpBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    function openPopover() {
+      popover.hidden = false;
+      helpBtn.setAttribute('aria-expanded', 'true');
+    }
+
+    helpBtn.addEventListener('click', function(event) {
+      event.stopPropagation();
+      if (popover.hidden) {
+        openPopover();
+      } else {
+        closePopover();
+      }
+    });
+
+    popover.addEventListener('click', function(event) {
+      event.stopPropagation();
+    });
+
+    document.addEventListener('click', function() {
+      if (!popover.hidden) {
+        closePopover();
+      }
+    });
+
+    document.addEventListener('keydown', function(event) {
+      if (event.key === 'Escape' && !popover.hidden) {
+        closePopover();
+      }
+    });
+  }
+
+  function bindDutyModeHelp() {
+    bindHelpPopover('duty-help-btn', 'duty-help-popover');
+  }
+
+  function bindClearanceProviderHelp() {
+    bindHelpPopover('clearance-help-btn', 'clearance-help-popover');
+  }
+
+  function loadRules() {
+    return fetch('data/rules.json', { cache: 'no-store' })
+      .then(function(response) {
+        if (!response.ok) throw new Error('rules.json response ' + response.status);
+        return response.json();
+      })
+      .catch(function(err) {
+        if (window.CONFIG) {
+          console.warn('rules.json 加载失败，回退到内置配置:', err.message);
+          return window.CONFIG;
+        }
+        throw err;
+      });
+  }
+
+  function init() {
+    loadRules()
+      .then(function(rules) {
+        state.rules = rules;
+        populateDropdowns(rules);
+        bindEvents();
+        return RateService.fetchRates(rules.fallbackRates);
+      })
+      .then(function(result) {
+        state.rates = result.rates;
+        state.isLive = result.isLive;
+        if (!result.isLive) {
+          document.getElementById('rate-warning').style.display = 'block';
+        }
+        recalculate();
+      })
+      .catch(function(err) {
+        console.error('初始化失败:', err);
+        var warning = document.getElementById('rate-warning');
+        warning.textContent = '⚠️ 规则加载失败，请刷新重试';
+        warning.style.display = 'block';
+      });
+  }
+
+  function populateDropdowns(rules) {
+    var currencies = rules.currencies || [];
+    var countries = rules.countries || [];
+    var paymentMethods = rules.paymentMethods || [];
+    var taxModes = getTaxModes(rules);
+    var dutyModes = getDutyModes(rules);
+    var clearanceProviders = getClearanceProviders(rules);
+
     var currencySelect = document.getElementById('currency');
     var displayCurrencySelect = document.getElementById('display-currency');
-    CONFIG.currencies.forEach(function(c) {
+    currencies.forEach(function(c) {
       var opt = document.createElement('option');
       opt.value = c.code;
       opt.textContent = c.symbol + ' ' + c.code;
@@ -48,7 +264,7 @@
     updateShippingUnit();
 
     var countrySelect = document.getElementById('country');
-    CONFIG.countries.forEach(function(c) {
+    countries.forEach(function(c) {
       var opt = document.createElement('option');
       opt.value = c.code;
       opt.textContent = c.flag + ' ' + c.name + ' (VAT ' + (c.vat * 100).toFixed(0) + '%)';
@@ -57,12 +273,56 @@
     countrySelect.value = 'DE';
 
     var paymentSelect = document.getElementById('payment');
-    CONFIG.paymentMethods.forEach(function(p) {
+    paymentMethods.forEach(function(p) {
       var opt = document.createElement('option');
       opt.value = p.id;
       opt.textContent = p.name + ' (' + (p.rate * 100).toFixed(1) + '%)';
       paymentSelect.appendChild(opt);
     });
+
+    var taxModeSelect = document.getElementById('tax-mode');
+    if (taxModeSelect) {
+      taxModes.forEach(function(mode) {
+        var opt = document.createElement('option');
+        opt.value = mode.id;
+        opt.textContent = mode.name;
+        taxModeSelect.appendChild(opt);
+      });
+      taxModeSelect.value = taxModes[0] ? taxModes[0].id : 'arrival';
+    }
+
+    var dutyModeSelect = document.getElementById('duty-mode');
+    if (dutyModeSelect) {
+      dutyModes.forEach(function(mode) {
+        var opt = document.createElement('option');
+        opt.value = mode.id;
+        opt.textContent = mode.name;
+        dutyModeSelect.appendChild(opt);
+      });
+      dutyModeSelect.value = dutyModes[0] ? dutyModes[0].id : 'policy';
+    }
+
+    var clearanceProviderSelect = document.getElementById('clearance-provider');
+    if (clearanceProviderSelect) {
+      clearanceProviders.forEach(function(provider) {
+        var opt = document.createElement('option');
+        opt.value = provider.id;
+        opt.textContent = provider.name;
+        clearanceProviderSelect.appendChild(opt);
+      });
+      clearanceProviderSelect.value = clearanceProviders[0] ? clearanceProviders[0].id : 'policy_default';
+    }
+    populateClearanceProviderHelp(clearanceProviders);
+
+    populatePolicyDateOptions(rules);
+
+    var manualDutyRateInput = document.getElementById('manual-duty-rate');
+    if (manualDutyRateInput && !manualDutyRateInput.value) {
+      var defaultDutyRate = typeof rules.dutyRate === 'number' ? rules.dutyRate : 0.05;
+      manualDutyRateInput.value = (defaultDutyRate * 100).toFixed(2);
+    }
+
+    updateDutyModeFields();
   }
 
   function updateShippingUnit() {
@@ -83,11 +343,19 @@
       switchTab('result');
     });
 
-    var inputs = ['item-value', 'shipping', 'currency', 'country', 'payment'];
+    var inputs = ['item-value', 'shipping', 'currency', 'country', 'payment', 'tax-mode', 'calc-date', 'duty-mode', 'manual-duty-rate', 'hs-code', 'clearance-provider'];
     inputs.forEach(function(id) {
       document.getElementById(id).addEventListener('input', recalculate);
       document.getElementById(id).addEventListener('change', recalculate);
     });
+
+    document.getElementById('duty-mode').addEventListener('change', function() {
+      updateDutyModeFields();
+      recalculate();
+    });
+
+    bindDutyModeHelp();
+    bindClearanceProviderHelp();
 
     // 币种切换时同步运费单位标签 + 展示币种默认跟随
     document.getElementById('currency').addEventListener('change', function() {
@@ -117,6 +385,12 @@
     var currency = document.getElementById('currency').value;
     var country = document.getElementById('country').value;
     var paymentMethod = document.getElementById('payment').value;
+    var taxMode = document.getElementById('tax-mode').value || 'arrival';
+    var dutyMode = document.getElementById('duty-mode').value || 'policy';
+    var manualDutyRate = document.getElementById('manual-duty-rate').value;
+    var hsCode = document.getElementById('hs-code').value || '';
+    var clearanceProvider = document.getElementById('clearance-provider').value || 'policy_default';
+    var calculationDate = document.getElementById('calc-date').value || getTodayLocalISODate();
 
     var itemInput = document.getElementById('item-value');
     itemInput.classList.toggle('error', itemValue <= 0 && itemInput.value !== '');
@@ -126,7 +400,13 @@
       return;
     }
 
-    var rates = state.rates || CONFIG.fallbackRates;
+    var rules = state.rules || window.CONFIG;
+    if (!rules) {
+      renderEmpty();
+      return;
+    }
+
+    var rates = state.rates || rules.fallbackRates || { EUR: 1 };
 
     var result = Calculator.calculate({
       itemValue: itemValue,
@@ -134,7 +414,14 @@
       currency: currency,
       country: country,
       paymentMethod: paymentMethod,
-      rates: rates
+      taxMode: taxMode,
+      dutyMode: dutyMode,
+      manualDutyRate: manualDutyRate,
+      hsCode: hsCode,
+      clearanceProvider: clearanceProvider,
+      calculationDate: calculationDate,
+      rates: rates,
+      rules: rules
     });
 
     renderResult(result, rates);
@@ -149,6 +436,19 @@
     document.getElementById('breakdown-list').innerHTML = '';
   }
 
+  function getDutySummary(result) {
+    if (result.dutyMode === 'manual_rate') {
+      return '手动关税 ' + (result.dutyRate * 100).toFixed(1) + '%';
+    }
+    if (result.dutyMode === 'hs_code') {
+      if (result.hsMatchedPrefix) {
+        return 'HS ' + result.hsMatchedPrefix + ' ' + (result.dutyRate * 100).toFixed(1) + '%';
+      }
+      return 'HS 未命中，回退政策';
+    }
+    return '政策关税 ' + (result.dutyRate * 100).toFixed(1) + '%';
+  }
+
   function renderResult(result, rates) {
     var symbol = result.symbol;
     var fmt = function(n) { return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
@@ -158,6 +458,8 @@
 
     var subParts = [];
     subParts.push('≈ €' + fmt(result.totalEUR));
+    subParts.push(result.taxMode === 'ioss' ? 'IOSS' : '到件征税');
+    subParts.push(getDutySummary(result));
     if (result.currency !== 'CNY' && rates.CNY) {
       subParts.push('≈ ¥' + fmt(result.totalEUR * rates.CNY));
     }
@@ -214,7 +516,16 @@
     var currency = document.getElementById('currency').value;
     var country = document.getElementById('country').value;
     var paymentMethod = document.getElementById('payment').value;
-    var rates = state.rates || CONFIG.fallbackRates;
+    var taxMode = document.getElementById('tax-mode').value || 'arrival';
+    var dutyMode = document.getElementById('duty-mode').value || 'policy';
+    var manualDutyRate = document.getElementById('manual-duty-rate').value;
+    var hsCode = document.getElementById('hs-code').value || '';
+    var clearanceProvider = document.getElementById('clearance-provider').value || 'policy_default';
+    var calculationDate = document.getElementById('calc-date').value || getTodayLocalISODate();
+    var rules = state.rules || window.CONFIG;
+    var rates = state.rates || (rules && rules.fallbackRates) || { EUR: 1 };
+
+    if (!rules) return;
 
     var result = Calculator.calculate({
       itemValue: itemValue,
@@ -222,7 +533,14 @@
       currency: currency,
       country: country,
       paymentMethod: paymentMethod,
-      rates: rates
+      taxMode: taxMode,
+      dutyMode: dutyMode,
+      manualDutyRate: manualDutyRate,
+      hsCode: hsCode,
+      clearanceProvider: clearanceProvider,
+      calculationDate: calculationDate,
+      rates: rates,
+      rules: rules
     });
 
     var symbol = result.symbol;
@@ -230,6 +548,10 @@
 
     var lines = [
       '欧盟海淘到手价核算',
+      '税务模式：' + (taxMode === 'ioss' ? 'IOSS' : '到件征税'),
+      '关税模式：' + getDutySummary(result),
+      '清关渠道：' + (result.clearanceProviderName || '政策默认'),
+      '政策日期：' + calculationDate,
       '─────────────'
     ];
     result.breakdown.forEach(function(item) {

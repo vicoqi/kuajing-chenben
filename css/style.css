@@ -100,6 +100,53 @@ body {
   margin-bottom: 4px;
 }
 
+.label-with-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+
+.label-with-help .form-label {
+  display: inline;
+  margin-bottom: 0;
+}
+
+.label-with-help .help-btn {
+  flex-shrink: 0;
+}
+
+.help-btn {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: #e5e7eb;
+  color: #4b5563;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.help-btn:active {
+  background: #d1d5db;
+}
+
+.help-popover {
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #4b5563;
+  display: grid;
+  gap: 4px;
+}
+
 .required {
   color: #ef4444;
 }
