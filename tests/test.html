@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Calculator Tests</title>
+  <style>
+    body { font-family: monospace; padding: 20px; }
+    .pass { color: green; }
+    .fail { color: red; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Calculator Tests</h1>
+  <div id="results"></div>
+
+  <script src="../data/config.js"></script>
+  <script src="../js/calculator.js"></script>
+  <script>
+    const results = document.getElementById('results');
+    let passed = 0;
+    let failed = 0;
+
+    function log(msg, ok) {
+      const div = document.createElement('div');
+      div.className = ok ? 'pass' : 'fail';
+      div.textContent = (ok ? '✓ ' : '✗ ') + msg;
+      results.appendChild(div);
+      if (ok) passed++; else failed++;
+    }
+
+    function approx(a, b, tolerance) {
+      return Math.abs(a - b) < (tolerance || 0.01);
+    }
+
+    // Mock rates: 1 EUR = 7.85 CNY, so 1 CNY = 1/7.85 EUR
+    const mockRates = { EUR: 1, CNY: 7.85, USD: 1.08, GBP: 0.86, JPY: 164.5, HKD: 8.45 };
+
+    // Test 1: CNY 2000 商品 + 150 运费 到德国，信用卡支付
+    (function testBasicCNYtoDE() {
+      const result = window.Calculator.calculate({
+        itemValue: 2000,
+        shipping: 150,
+        currency: 'CNY',
+        country: 'DE',
+        paymentMethod: 'credit_card',
+        rates: mockRates
+      });
+
+      const expectedDeclaredEUR = 2150 / 7.85;
+      log('总申报价值(EUR) ≈ 273.89: got ' + result.declaredEUR.toFixed(2),
+          approx(result.declaredEUR, expectedDeclaredEUR, 0.1));
+
+      const expectedDuty = expectedDeclaredEUR * 0.05;
+      log('关税(EUR) ≈ 13.69: got ' + result.duty.toFixed(2),
+          approx(result.duty, expectedDuty, 0.1));
+
+      log('海关处理费 = 3.00 EUR: got ' + result.customsFee.toFixed(2),
+          approx(result.customsFee, 3, 0.01));
+
+      const expectedVAT = (expectedDeclaredEUR + expectedDuty + 3) * 0.19;
+      log('VAT(EUR) ≈ 55.21: got ' + result.vat.toFixed(2),
+          approx(result.vat, expectedVAT, 0.1));
+
+      const subtotalEUR = expectedDeclaredEUR + expectedDuty + 3 + expectedVAT;
+      const expectedPaymentEUR = subtotalEUR * 0.015;
+      log('支付成本(EUR) ≈ 5.19: got ' + result.paymentCostEUR.toFixed(2),
+          approx(result.paymentCostEUR, expectedPaymentEUR, 0.1));
+
+      const expectedTotalEUR = subtotalEUR + expectedPaymentEUR;
+      log('到手总价(EUR) ≈ 350.98: got ' + result.totalEUR.toFixed(2),
+          approx(result.totalEUR, expectedTotalEUR, 0.5));
+
+      log('到手总价(CNY) ≈ 2754: got ' + result.totalInCurrency.toFixed(2),
+          approx(result.totalInCurrency, expectedTotalEUR * 7.85, 5));
+
+      log('明细 breakdown 有 5 项: got ' + result.breakdown.length,
+          result.breakdown.length === 5);
+    })();
+
+    // Test 2: 低于 150 EUR 免关税
+    (function testBelowDutyThreshold() {
+      const result = window.Calculator.calculate({
+        itemValue: 100,
+        shipping: 0,
+        currency: 'EUR',
+        country: 'FR',
+        paymentMethod: 'wise',
+        rates: mockRates
+      });
+
+      log('低于阈值关税为 0: got ' + result.duty.toFixed(2),
+          approx(result.duty, 0, 0.01));
+
+      log('法国 VAT(20%) ≈ 20.60: got ' + result.vat.toFixed(2),
+          approx(result.vat, (100 + 3) * 0.20, 0.1));
+    })();
+
+    // Test 3: EUR 币种不需要汇率换算
+    (function testEURcurrency() {
+      const result = window.Calculator.calculate({
+        itemValue: 200,
+        shipping: 10,
+        currency: 'EUR',
+        country: 'DE',
+        paymentMethod: 'digital_bank',
+        rates: mockRates
+      });
+
+      log('EUR 币种申报价值 = 210: got ' + result.declaredEUR.toFixed(2),
+          approx(result.declaredEUR, 210, 0.01));
+    })();
+
+    // Test 4: 匈牙利最高 VAT 27%
+    (function testHungaryHighVAT() {
+      const result = window.Calculator.calculate({
+        itemValue: 500,
+        shipping: 0,
+        currency: 'EUR',
+        country: 'HU',
+        paymentMethod: 'credit_card',
+        rates: mockRates
+      });
+
+      const expectedVAT = (500 + 25 + 3) * 0.27;
+      log('匈牙利 VAT(27%) ≈ 142.56: got ' + result.vat.toFixed(2),
+          approx(result.vat, expectedVAT, 0.1));
+    })();
+
+    // Summary
+    const summary = document.createElement('h2');
+    summary.textContent = passed + ' passed, ' + failed + ' failed';
+    summary.style.color = failed === 0 ? 'green' : 'red';
+    results.insertBefore(summary, results.firstChild);
+  </script>
+</body>
+</html>
