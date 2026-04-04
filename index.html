@@ -25,38 +25,43 @@
     <div class="tab-content active" id="tab-input">
       <div class="form-group">
         <label class="form-label" for="item-value">商品价值 <span class="required">*</span></label>
-        <div class="input-row">
+        <div class="input-with-unit">
           <input type="number" id="item-value" class="form-input" placeholder="输入金额" min="0" step="0.01" inputmode="decimal">
+          <select id="currency" class="unit-select"></select>
         </div>
       </div>
 
       <div class="form-group">
         <label class="form-label" for="shipping">国际运费</label>
-        <div class="input-row">
+        <div class="input-with-unit">
           <input type="number" id="shipping" class="form-input" placeholder="选填，默认 0" min="0" step="0.01" value="0" inputmode="decimal">
+          <span class="unit-tag" id="shipping-unit">CNY</span>
         </div>
       </div>
 
-      <div class="form-row">
-        <div class="form-group half">
-          <label class="form-label" for="currency">原币种</label>
-          <select id="currency" class="form-select"></select>
-        </div>
-        <div class="form-group half">
-          <label class="form-label" for="country">目的国</label>
-          <select id="country" class="form-select"></select>
-        </div>
+      <div class="form-group">
+        <label class="form-label" for="country">目的国</label>
+        <select id="country" class="form-select"></select>
       </div>
 
       <div class="form-group">
         <label class="form-label" for="payment">💳 支付渠道</label>
         <select id="payment" class="form-select"></select>
       </div>
+
+      <div class="result-card" id="floating-bar">
+        <div class="result-card-row">
+          <div class="result-card-label">售卖价格</div>
+          <select id="display-currency" class="unit-select unit-select-sm"></select>
+        </div>
+        <div class="result-card-value" id="floating-value">--</div>
+        <button class="result-card-btn" id="floating-btn">查看明细</button>
+      </div>
     </div>
 
     <div class="tab-content" id="tab-result">
       <div class="result-total">
-        <div class="result-total-label">到手总价</div>
+        <div class="result-total-label">售卖价格</div>
         <div class="result-total-value" id="result-total-value">--</div>
         <div class="result-total-sub" id="result-total-sub"></div>
       </div>
@@ -71,14 +76,6 @@
 
       <button class="copy-btn" id="copy-btn">📋 复制明细</button>
       <div class="copy-toast" id="copy-toast">已复制到剪贴板</div>
-    </div>
-
-    <div class="floating-bar" id="floating-bar">
-      <div class="floating-bar-left">
-        <div class="floating-bar-label">到手总价</div>
-        <div class="floating-bar-value" id="floating-value">--</div>
-      </div>
-      <button class="floating-bar-btn" id="floating-btn">查看明细 →</button>
     </div>
   </div>
 

@@ -26,12 +26,26 @@
 
   function populateDropdowns() {
     var currencySelect = document.getElementById('currency');
+    var displayCurrencySelect = document.getElementById('display-currency');
     CONFIG.currencies.forEach(function(c) {
       var opt = document.createElement('option');
       opt.value = c.code;
-      opt.textContent = c.symbol + ' ' + c.name + ' (' + c.code + ')';
+      opt.textContent = c.symbol + ' ' + c.code;
       currencySelect.appendChild(opt);
+
+      if (displayCurrencySelect) {
+        var displayOpt = document.createElement('option');
+        displayOpt.value = c.code;
+        displayOpt.textContent = c.code;
+        displayCurrencySelect.appendChild(displayOpt);
+      }
     });
+    if (displayCurrencySelect) {
+      displayCurrencySelect.value = currencySelect.value;
+    }
+
+    // 同步运费单位标签
+    updateShippingUnit();
 
     var countrySelect = document.getElementById('country');
     CONFIG.countries.forEach(function(c) {
@@ -51,6 +65,12 @@
     });
   }
 
+  function updateShippingUnit() {
+    var code = document.getElementById('currency').value;
+    var tag = document.getElementById('shipping-unit');
+    if (tag) tag.textContent = code;
+  }
+
   function bindEvents() {
     var tabBtns = document.querySelectorAll('.tab-btn');
     tabBtns.forEach(function(btn) {
@@ -68,6 +88,16 @@
       document.getElementById(id).addEventListener('input', recalculate);
       document.getElementById(id).addEventListener('change', recalculate);
     });
+
+    // 币种切换时同步运费单位标签 + 展示币种默认跟随
+    document.getElementById('currency').addEventListener('change', function() {
+      updateShippingUnit();
+      document.getElementById('display-currency').value = this.value;
+      recalculate();
+    });
+
+    // 展示币种切换
+    document.getElementById('display-currency').addEventListener('change', recalculate);
 
     document.getElementById('copy-btn').addEventListener('click', copyBreakdown);
   }
@@ -138,6 +168,17 @@
 
     document.getElementById('floating-value').textContent =
       symbol + ' ' + fmt(result.totalInCurrency);
+
+    // 结果卡片按展示币种换算
+    var displaySelect = document.getElementById('display-currency');
+    var displayCode = displaySelect.value || result.currency;
+    var displayRate = rates[displayCode] || 1;
+    var displayTotal = result.totalEUR * displayRate;
+    var displaySymbolMap = { CNY: '¥', USD: '$', EUR: '€', GBP: '£', JPY: '¥', HKD: 'HK$' };
+    var displaySymbol = displaySymbolMap[displayCode] || displayCode + ' ';
+    document.getElementById('floating-value').textContent =
+      displaySymbol + ' ' + fmt(displayTotal);
+    displaySelect.value = displayCode;
 
     var total = 0;
     result.breakdown.forEach(function(item) { total += item.amountEUR; });

@@ -16,7 +16,7 @@ body {
 #app {
   max-width: 480px;
   margin: 0 auto;
-  padding: 16px 16px 100px;
+  padding: 16px;
   min-height: 100vh;
 }
 
@@ -147,6 +147,92 @@ body {
   flex: 1;
 }
 
+.unit-select-sm {
+  height: 28px;
+  padding: 0 24px 0 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+  background: #f9fafb;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' fill='%239ca3af' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+  cursor: pointer;
+  min-width: 64px;
+}
+
+.unit-select-sm:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.result-card-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.result-card-row .result-card-label {
+  margin-bottom: 0;
+}
+
+/* === Input with currency unit === */
+.input-with-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input-with-unit .form-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.unit-select {
+  height: 44px;
+  padding: 0 28px 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #1f2937;
+  background: #f9fafb;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='%236b7280' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 72px;
+}
+
+.unit-select:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.unit-tag {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b7280;
+  background: #f9fafb;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  min-width: 56px;
+  justify-content: center;
+}
+
 /* === Result Total === */
 .result-total {
   text-align: center;
@@ -272,56 +358,57 @@ body {
   opacity: 1;
 }
 
-/* === Floating Bar === */
-.floating-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: #111827;
-  padding: 12px 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  z-index: 100;
+/* === Result Card (inline card, below payment) === */
+.result-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 12px;
 }
 
-.floating-bar-left {
-  color: #fff;
+.result-card-left {
+  margin-bottom: 12px;
 }
 
-.floating-bar-label {
-  font-size: 11px;
-  color: #9ca3af;
+.result-card-label {
+  font-size: 12px;
+  color: #6b7280;
+  margin-bottom: 2px;
 }
 
-.floating-bar-value {
-  font-size: 22px;
+.result-card-value {
+  font-size: 28px;
   font-weight: 700;
-  color: #fff;
+  color: #111827;
   font-variant-numeric: tabular-nums;
 }
 
-.floating-bar-btn {
-  background: #3b82f6;
-  color: #fff;
-  border: none;
+.result-card-btn {
+  display: block;
+  width: 100%;
+  background: none;
+  color: #6b7280;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
-  padding: 10px 16px;
-  font-size: 14px;
+  padding: 10px 0;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  white-space: nowrap;
+  text-align: center;
+  transition: all 0.15s;
 }
 
-.floating-bar-btn:active {
-  background: #2563eb;
+.result-card-btn:active {
+  background: #f9fafb;
+  border-color: #d1d5db;
+  color: #374151;
 }
 
 /* === Responsive: larger screens === */
 @media (min-width: 640px) {
   #app {
-    padding: 24px 24px 100px;
+    padding: 24px;
   }
 
   .header-title {
@@ -330,12 +417,5 @@ body {
 
   .result-total-value {
     font-size: 42px;
-  }
-
-  .floating-bar {
-    max-width: 480px;
-    left: 50%;
-    transform: translateX(-50%);
-    border-radius: 12px 12px 0 0;
   }
 }
