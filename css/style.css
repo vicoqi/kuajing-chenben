@@ -143,8 +143,12 @@ body {
   margin-bottom: 8px;
   font-size: 12px;
   color: #4b5563;
-  display: grid;
+  display: none;
   gap: 4px;
+}
+
+.help-popover:not([hidden]) {
+  display: grid;
 }
 
 .required {
@@ -286,6 +290,13 @@ body {
   padding: 20px 0;
 }
 
+.result-total-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 .result-total-label {
   font-size: 13px;
   color: #6b7280;
@@ -345,6 +356,53 @@ body {
   height: 8px;
   border-radius: 2px;
   flex-shrink: 0;
+}
+
+/* === Pie Chart === */
+.pie-chart-section {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 12px 0;
+}
+
+.pie-chart-container {
+  flex-shrink: 0;
+}
+
+.pie-chart {
+  width: 140px;
+  height: 140px;
+  display: block;
+}
+
+.pie-chart-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: #374151;
+  min-width: 0;
+}
+
+.pie-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pie-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.pie-legend-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* === Breakdown List === */

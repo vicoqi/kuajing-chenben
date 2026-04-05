@@ -264,6 +264,7 @@
 
     var currencySelect = document.getElementById('currency');
     var displayCurrencySelect = document.getElementById('display-currency');
+    var resultCurrencySelect = document.getElementById('result-currency');
     currencies.forEach(function(c) {
       var opt = document.createElement('option');
       opt.value = c.code;
@@ -276,9 +277,19 @@
         displayOpt.textContent = c.code;
         displayCurrencySelect.appendChild(displayOpt);
       }
+
+      if (resultCurrencySelect) {
+        var resultOpt = document.createElement('option');
+        resultOpt.value = c.code;
+        resultOpt.textContent = c.code;
+        resultCurrencySelect.appendChild(resultOpt);
+      }
     });
     if (displayCurrencySelect) {
       displayCurrencySelect.value = currencySelect.value;
+    }
+    if (resultCurrencySelect) {
+      resultCurrencySelect.value = currencySelect.value;
     }
 
     // 同步运费单位标签
@@ -382,11 +393,19 @@
     document.getElementById('currency').addEventListener('change', function() {
       updateShippingUnit();
       document.getElementById('display-currency').value = this.value;
+      var rc = document.getElementById('result-currency');
+      if (rc) rc.value = this.value;
       recalculate();
     });
 
     // 展示币种切换
     document.getElementById('display-currency').addEventListener('change', recalculate);
+
+    // 结果页展示币种切换
+    var rcSelect = document.getElementById('result-currency');
+    if (rcSelect) {
+      rcSelect.addEventListener('change', recalculate);
+    }
 
     document.getElementById('copy-btn').addEventListener('click', copyBreakdown);
   }
@@ -454,6 +473,8 @@
     document.getElementById('floating-value').textContent = '--';
     document.getElementById('proportion-bar').innerHTML = '';
     document.getElementById('proportion-legend').innerHTML = '';
+    document.getElementById('pie-chart').innerHTML = '';
+    document.getElementById('pie-chart-legend').innerHTML = '';
     document.getElementById('breakdown-list').innerHTML = '';
   }
 
@@ -471,34 +492,36 @@
   }
 
   function renderResult(result, rates) {
-    var symbol = result.symbol;
     var fmt = function(n) { return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+    var symbolMap = { CNY: '¥', USD: '$', EUR: '€', GBP: '£', JPY: '¥', HKD: 'HK$' };
 
+    // 结果页按 result-currency 换算
+    var resultCurrencySelect = document.getElementById('result-currency');
+    var resultCode = resultCurrencySelect ? resultCurrencySelect.value : result.currency;
+    var resultRate = rates[resultCode] || 1;
+    var resultSymbol = symbolMap[resultCode] || resultCode + ' ';
+    var resultTotal = result.totalEUR * resultRate;
     document.getElementById('result-total-value').textContent =
-      symbol + ' ' + fmt(result.totalInCurrency);
+      resultSymbol + ' ' + fmt(resultTotal);
 
     var subParts = [];
     subParts.push('≈ €' + fmt(result.totalEUR));
     subParts.push(result.taxMode === 'ioss' ? 'IOSS' : '到件征税');
     subParts.push(getDutySummary(result));
-    if (result.currency !== 'CNY' && rates.CNY) {
+    if (resultCode !== 'CNY' && rates.CNY) {
       subParts.push('≈ ¥' + fmt(result.totalEUR * rates.CNY));
     }
-    if (result.currency !== 'USD' && rates.USD) {
+    if (resultCode !== 'USD' && rates.USD) {
       subParts.push('≈ $' + fmt(result.totalEUR * rates.USD));
     }
     document.getElementById('result-total-sub').textContent = subParts.join('  ');
 
-    document.getElementById('floating-value').textContent =
-      symbol + ' ' + fmt(result.totalInCurrency);
-
-    // 结果卡片按展示币种换算
+    // 浮动卡片按 display-currency 换算
     var displaySelect = document.getElementById('display-currency');
     var displayCode = displaySelect.value || result.currency;
     var displayRate = rates[displayCode] || 1;
     var displayTotal = result.totalEUR * displayRate;
-    var displaySymbolMap = { CNY: '¥', USD: '$', EUR: '€', GBP: '£', JPY: '¥', HKD: 'HK$' };
-    var displaySymbol = displaySymbolMap[displayCode] || displayCode + ' ';
+    var displaySymbol = symbolMap[displayCode] || displayCode + ' ';
     document.getElementById('floating-value').textContent =
       displaySymbol + ' ' + fmt(displayTotal);
     displaySelect.value = displayCode;
@@ -518,12 +541,43 @@
     document.getElementById('proportion-bar').innerHTML = barHtml;
     document.getElementById('proportion-legend').innerHTML = legendHtml;
 
+    // Pie chart
+    var svgSize = 200;
+    var cx = svgSize / 2;
+    var cy = svgSize / 2;
+    var r = cx - 10;
+    var startAngle = -Math.PI / 2;
+    var paths = '';
+    var pieLegendHtml = '';
+    result.breakdown.forEach(function(item, i) {
+      var pct = total > 0 ? (item.amountEUR / total) : 0;
+      var endAngle = startAngle + pct * 2 * Math.PI;
+      var x1 = cx + r * Math.cos(startAngle);
+      var y1 = cy + r * Math.sin(startAngle);
+      var x2 = cx + r * Math.cos(endAngle);
+      var y2 = cy + r * Math.sin(endAngle);
+      var largeArc = pct > 0.5 ? 1 : 0;
+      if (pct > 0) {
+        paths += '<path d="M' + cx + ',' + cy +
+          'L' + x1.toFixed(2) + ',' + y1.toFixed(2) +
+          'A' + r + ',' + r + ' 0 ' + largeArc + ',1 ' + x2.toFixed(2) + ',' + y2.toFixed(2) +
+          'Z" fill="' + COLORS[i] + '" />';
+      }
+      pieLegendHtml += '<span class="pie-legend-item">' +
+        '<span class="pie-legend-dot" style="background:' + COLORS[i] + '"></span>' +
+        '<span class="pie-legend-label">' + item.label + ' ' + (pct * 100).toFixed(0) + '%</span></span>';
+      startAngle = endAngle;
+    });
+    document.getElementById('pie-chart').innerHTML =
+      '<svg viewBox="0 0 ' + svgSize + ' ' + svgSize + '" class="pie-chart">' + paths + '</svg>';
+    document.getElementById('pie-chart-legend').innerHTML = pieLegendHtml;
+
     var listHtml = '';
     result.breakdown.forEach(function(item, i) {
       var color = i >= 2 ? ' style="color:' + COLORS[i] + '"' : '';
       listHtml += '<div class="breakdown-item">' +
         '<span class="breakdown-item-label">' + item.label + '</span>' +
-        '<span class="breakdown-item-amount"' + color + '>' + symbol + ' ' + fmt(item.amount) + '</span>' +
+        '<span class="breakdown-item-amount"' + color + '>' + item.symbol + ' ' + fmt(item.amount) + '</span>' +
         '</div>';
     });
     document.getElementById('breakdown-list').innerHTML = listHtml;
