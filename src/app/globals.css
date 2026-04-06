@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+@theme {
+  --color-apple-bg: #f5f5f7;
+  --color-apple-text: #1d1d1f;
+  --color-apple-secondary: #86868b;
+  --color-apple-blue: #007aff;
+  --color-apple-blue-active: #0062d6;
+  --radius-2xl: 16px;
+}
