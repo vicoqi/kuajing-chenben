@@ -1,15 +1,9 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "Cross-Border Seller Pricing Calculator",
-  description: "Calculate cross-border e-commerce costs with real-time exchange rates",
+  title: "跨境卖家价格核算器",
+  description: "全链路成本估算与售价推算",
 };
 
 export default function RootLayout({
@@ -18,8 +12,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-CN" className={`${geistSans.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-apple-bg text-apple-text font-sans">
+    <html lang="zh-CN">
+      <body className="bg-apple-bg text-apple-text min-h-screen">
         {children}
       </body>
     </html>
