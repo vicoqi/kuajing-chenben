@@ -1,0 +1,45 @@
+import type { FallbackRates } from "../types";
+
+export interface RatesResult {
+  rates: FallbackRates;
+  isLive: boolean;
+}
+
+let cache: FallbackRates | null = null;
+let isLiveFlag = false;
+
+export async function fetchRates(fallbackRates: FallbackRates): Promise<RatesResult> {
+  if (cache) {
+    return { rates: cache, isLive: isLiveFlag };
+  }
+
+  const apiKey = process.env.EXCHANGE_RATE_API_KEY || "DEMO_KEY";
+  const url = `https://v6.exchangerate-api.com/v6/${apiKey}/latest/EUR`;
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`API response ${response.status}`);
+    const data = await response.json();
+    if (data.result !== "success") throw new Error(`API error: ${data.result}`);
+    cache = data.conversion_rates;
+    isLiveFlag = true;
+    return { rates: cache!, isLive: true };
+  } catch {
+    console.warn("汇率 API 请求失败，使用 fallback 汇率");
+    cache = fallbackRates;
+    isLiveFlag = false;
+    return { rates: cache, isLive: false };
+  }
+}
+
+export function convert(amount: number, from: string, to: string, rates: FallbackRates): number {
+  if (from === to) return amount;
+  const fromRate = rates[from] || 1;
+  const toRate = rates[to] || 1;
+  return (amount / fromRate) * toRate;
+}
+
+export function clearCache(): void {
+  cache = null;
+  isLiveFlag = false;
+}
