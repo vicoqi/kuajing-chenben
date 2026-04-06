@@ -17,3 +17,5 @@ prisma/*.db-journal
 .DS_Store
 .superpowers/
 *.log
+
+/src/generated/prisma
