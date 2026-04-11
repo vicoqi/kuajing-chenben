@@ -19,3 +19,6 @@ prisma/*.db-journal
 *.log
 
 /src/generated/prisma
+
+# TypeScript build info
+*.tsbuildinfo
