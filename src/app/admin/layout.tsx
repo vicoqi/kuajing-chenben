@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const navLinks = [
   { href: "/admin", label: "后台管理" },
+  { href: "/admin/rule-production", label: "规则生产" },
   { href: "/admin/rules", label: "规则编辑" },
   { href: "/admin/history", label: "历史版本" },
 ];

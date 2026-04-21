@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "rule-production:sync-sources": "tsx scripts/sync-source-registries.ts",
+    "rule-production:run-all": "tsx scripts/run-rule-production-sources.ts",
+    "rule-production:probe-all": "tsx scripts/probe-rule-production-sources.ts",
+    "rule-production:upgrade-payment-structure": "tsx scripts/upgrade-active-payment-method-structure.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

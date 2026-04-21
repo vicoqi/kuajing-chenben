@@ -1,13 +1,24 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import type { CalculateResult, FallbackRates, Currency } from "@/types";
+import type {
+  CalculateResult,
+  FallbackRates,
+  Currency,
+} from "@/types";
 import PieChart from "./PieChart";
 import ProportionBar from "./ProportionBar";
 import BreakdownList from "./BreakdownList";
 
 function fmt(n: number): string {
   return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function formatDateLabel(dateStr: string): string {
+  if (!dateStr) return "-";
+  const parts = dateStr.split("-");
+  if (parts.length !== 3) return dateStr;
+  return `${parts[0]}年${parts[1]}月${parts[2]}日`;
 }
 
 interface ResultPanelProps {
@@ -28,7 +39,6 @@ export default function ResultPanel({
   // Convert result amounts to display currency
   const convertedBreakdown = useMemo(() => {
     if (!result) return [];
-    const srcRate = rates[result.currency] || 1;
     const dstRate = rates[displayCurrency] || 1;
     const dstConfig = currencies.find((c) => c.code === displayCurrency);
     const symbol = dstConfig ? dstConfig.symbol : displayCurrency;
@@ -67,7 +77,7 @@ export default function ResultPanel({
   if (!result) {
     return (
       <div className="text-center text-apple-secondary py-12 text-sm">
-        请填写商品信息以查看成本明细
+        请填写订单信息以查看履约成本明细
       </div>
     );
   }
@@ -80,13 +90,41 @@ export default function ResultPanel({
       : result.dutyMode === "hs_code"
       ? "HS编码"
       : "按政策";
+  const dutyDetail =
+    result.dutyMode === "manual_rate"
+      ? `${(result.dutyRate * 100).toFixed(2)}%`
+      : result.dutyMode === "hs_code"
+      ? result.hsMatchedPrefix
+        ? `HS ${result.hsMatchedPrefix}`
+        : result.hsCode || "未匹配到税率"
+      : "按当前政策规则";
+  const policySummary = [
+    { label: "政策日期", value: formatDateLabel(result.calculationDate) },
+    { label: "商品税类", value: result.productTaxCategoryName || "标准税率" },
+    { label: "税务模式", value: taxModeLabel },
+    { label: "关税模式", value: `${dutyModeLabel} · ${dutyDetail}` },
+    { label: "清关渠道", value: result.clearanceProviderName || "政策默认" },
+  ];
 
   return (
     <div className="space-y-4">
+      {result.warnings.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">
+          <h3 className="text-sm font-medium text-amber-800 mb-2">规则提醒</h3>
+          <div className="space-y-1">
+            {result.warnings.map((warning) => (
+              <p key={warning.code} className="text-sm text-amber-700">
+                {warning.message}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Total price card */}
       <div className="bg-white rounded-2xl shadow-sm p-5">
         <div className="flex items-center justify-between mb-1">
-          <span className="text-sm text-apple-secondary">预估总成本</span>
+          <span className="text-sm text-apple-secondary">订单履约总成本</span>
           <select
             value={displayCurrency}
             onChange={(e) => setDisplayCurrency(e.target.value)}
@@ -118,21 +156,33 @@ export default function ResultPanel({
         </div>
       </div>
 
+      <div className="bg-white rounded-2xl shadow-sm p-5">
+        <h3 className="text-sm font-medium text-apple-text mb-3">核算口径</h3>
+        <div className="space-y-3">
+          {policySummary.map((item) => (
+            <div key={item.label} className="flex items-start justify-between gap-4">
+              <span className="text-sm text-apple-secondary">{item.label}</span>
+              <span className="text-sm text-apple-text text-right">{item.value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Pie chart card */}
       <div className="bg-white rounded-2xl shadow-sm p-5">
-        <h3 className="text-sm font-medium text-apple-text mb-3">成本构成</h3>
+        <h3 className="text-sm font-medium text-apple-text mb-3">履约成本构成</h3>
         <PieChart breakdown={convertedBreakdown} />
       </div>
 
       {/* Proportion bar card */}
       <div className="bg-white rounded-2xl shadow-sm p-5">
-        <h3 className="text-sm font-medium text-apple-text mb-3">比例分布</h3>
+        <h3 className="text-sm font-medium text-apple-text mb-3">履约成本比例</h3>
         <ProportionBar breakdown={convertedBreakdown} />
       </div>
 
       {/* Breakdown list card */}
       <div className="bg-white rounded-2xl shadow-sm p-5">
-        <h3 className="text-sm font-medium text-apple-text mb-3">明细清单</h3>
+        <h3 className="text-sm font-medium text-apple-text mb-3">履约成本明细</h3>
         <BreakdownList breakdown={convertedBreakdown} />
       </div>
     </div>

@@ -20,8 +20,21 @@
 
 - `version`: 规则版本号（建议用日期）。
 - `countries`: 目的国列表，字段常见为 `code` / `name` / `flag` / `vat`。
+  - `vat` 仍可作为兼容字段保留。
+  - 新结构建议同时支持 `vatRule.defaultVat` 与 `vatRule.categoryRates`。
 - `currencies`: 币种列表，字段常见为 `code` / `name` / `symbol`。
-- `paymentMethods`: 支付方式，`rate`/`checkoutRate`/`importTaxRate` 用于支付与汇损计算。
+- `productTaxCategories`: 商品税类列表。
+  - `id`: 税类 ID
+  - `name`: 税类名称
+  - `description`: 可选描述
+  - `hsPrefixes`: 可选 HS 前缀列表
+- `paymentMethods`: 支付方式。
+  - `rate` / `checkoutRate` / `importTaxRate`：比例费率。
+  - `providerKey`：可选，真实 provider 的稳定标识，便于自动采集结果按 provider 合并到运行时支付方式。
+  - `fixedFeeCurrency`：固定手续费币种。
+  - `fixedFee`：通用固定手续费。
+  - `checkoutFixedFee`：下单支付固定手续费。
+  - `importTaxFixedFee`：税费支付固定手续费。
 
 ### 业务模式
 
@@ -34,7 +47,11 @@
 
 ### 税费参数
 
-- `hsDutyRates`: HS 前缀 -> 关税率映射（支持前缀匹配）。
+- `hsDutyRates`: 旧版 HS 前缀 -> 关税率映射（作为回退表保留）。
+- `hsDutyRules`: 版本化 HS 关税规则数组。
+  - `effectiveFrom`: 生效日期
+  - `effectiveTo`: 结束日期，可省略
+  - `rates`: HS 前缀 -> 关税率映射
 - `dutyThresholdEUR`: 全局默认关税起征点（当政策段未配置时兜底）。
 - `dutyRate`: 全局默认比例关税率（政策段未配置时兜底）。
 - `customsFeeEUR`: 全局默认清关费（政策段未配置时兜底）。
@@ -64,6 +81,7 @@
 - `smallParcelFixedDutyEUR`: 小包固定关税（EUR，`0` 表示不启用）。
 - `customsClearanceFeeArrivalEUR`: 到件征税模式清关费（EUR）。
 - `customsClearanceFeeIossEUR`: IOSS 模式清关费（EUR）。
+- `vatBaseIncludesShipping`: VAT 基数是否包含物流成本。
 - `vatBaseIncludesCustomsClearanceFee`: 到件征税时 VAT 基数是否包含清关费。
 
 ---
@@ -86,8 +104,31 @@
 
 ### VAT 基数
 
-- 默认 VAT 基数 = `申报价值 + 关税`。
+- 默认 VAT 基数 = `商品价值 + 物流成本 + 关税`。
+- 若 `vatBaseIncludesShipping=false`，则 VAT 基数不包含物流成本。
 - 到件征税且 `vatBaseIncludesCustomsClearanceFee=true` 时，再加上清关费。
+
+### 商品税类 VAT
+
+- 若输入中提供 `productTaxCategoryId`，且目的国配置了该税类 VAT，则优先使用类目 VAT。
+- 若未配置该税类 VAT，则回退到目的国标准 VAT，并返回 warning。
+
+### HS 规则版本
+
+- 若存在 `hsDutyRules`，则优先按 `calculationDate` 匹配对应版本。
+- 若没有精确命中日期区间，会回退到最近可用版本，并返回 warning。
+- 若不存在 `hsDutyRules`，则回退到旧版 `hsDutyRates`。
+
+### 规则警告
+
+- 当前计算结果会返回 `warnings`，用于提示规则未命中或回退情况。
+- 常见 warning 包括：
+  - `country_not_found`
+  - `payment_method_not_found`
+  - `currency_rate_not_found`
+  - `hs_rate_not_found`
+  - `hs_rule_version_not_matched`
+  - `policy_not_matched`
 
 ---
 

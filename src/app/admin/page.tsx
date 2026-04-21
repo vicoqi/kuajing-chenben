@@ -58,6 +58,11 @@ export default function AdminDashboard() {
       sub: `个国家和地区`,
     },
     {
+      label: "商品税类",
+      value: `${content.productTaxCategories?.length || 0}`,
+      sub: `个轻量税类`,
+    },
+    {
       label: "支付渠道",
       value: `${content.paymentMethods.length}`,
       sub: `种支付方式`,
@@ -69,8 +74,8 @@ export default function AdminDashboard() {
     },
     {
       label: "HS 编码税率",
-      value: `${Object.keys(content.hsDutyRates).length}`,
-      sub: `条`,
+      value: `${content.hsDutyRules?.length || 0}`,
+      sub: content.hsDutyRules?.length ? "个版本" : `${Object.keys(content.hsDutyRates).length} 条回退映射`,
     },
     {
       label: "清关渠道",
@@ -100,8 +105,14 @@ export default function AdminDashboard() {
       {/* Action buttons */}
       <div className="flex gap-4">
         <Link
-          href="/admin/rules"
+          href="/admin/rule-production"
           className="bg-apple-blue text-white rounded-lg px-6 py-2.5 text-sm font-medium hover:bg-apple-blue-active transition-colors"
+        >
+          规则生产
+        </Link>
+        <Link
+          href="/admin/rules"
+          className="bg-white text-apple-text border border-gray-200 rounded-lg px-6 py-2.5 text-sm font-medium hover:bg-gray-50 transition-colors"
         >
           编辑规则
         </Link>

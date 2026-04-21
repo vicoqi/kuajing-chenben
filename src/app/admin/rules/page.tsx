@@ -5,11 +5,13 @@ import type {
   RulesConfig,
   Country,
   Currency,
+  ProductTaxCategory,
   PaymentMethod,
   TaxMode,
   DutyMode,
   ClearanceProvider,
   PolicyTimeline,
+  HsDutyRule,
 } from "@/types";
 
 interface RulesResponse {
@@ -24,6 +26,7 @@ interface RulesResponse {
 type TabKey =
   | "countries"
   | "currencies"
+  | "productTaxCategories"
   | "payment"
   | "taxModes"
   | "clearance"
@@ -33,6 +36,7 @@ type TabKey =
 const tabs: { key: TabKey; label: string }[] = [
   { key: "countries", label: "国家管理" },
   { key: "currencies", label: "币种管理" },
+  { key: "productTaxCategories", label: "商品税类" },
   { key: "payment", label: "支付渠道" },
   { key: "taxModes", label: "税务/关税模式" },
   { key: "clearance", label: "清关渠道" },
@@ -41,7 +45,6 @@ const tabs: { key: TabKey; label: string }[] = [
 ];
 
 export default function RulesEditorPage() {
-  const [rules, setRules] = useState<RulesResponse | null>(null);
   const [content, setContent] = useState<RulesConfig | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("countries");
   const [loading, setLoading] = useState(true);
@@ -58,7 +61,6 @@ export default function RulesEditorPage() {
         return res.json();
       })
       .then((data: RulesResponse) => {
-        setRules(data);
         setContent(JSON.parse(JSON.stringify(data.content)));
       })
       .catch((err) => setMessage({ type: "error", text: err.message }))
@@ -89,7 +91,6 @@ export default function RulesEditorPage() {
         throw new Error(data.error || "Save failed");
       }
       const data: RulesResponse = await res.json();
-      setRules(data);
       setContent(JSON.parse(JSON.stringify(data.content)));
       setMessage({ type: "success", text: "保存成功" });
     } catch (err) {
@@ -181,6 +182,14 @@ export default function RulesEditorPage() {
             }
           />
         )}
+        {activeTab === "productTaxCategories" && (
+          <ProductTaxCategoriesEditor
+            categories={content.productTaxCategories || []}
+            onChange={(productTaxCategories) =>
+              updateContent((c) => ({ ...c, productTaxCategories }))
+            }
+          />
+        )}
         {activeTab === "payment" && (
           <PaymentEditor
             methods={content.paymentMethods}
@@ -209,8 +218,9 @@ export default function RulesEditorPage() {
         {activeTab === "hsDuty" && (
           <HsEditor
             hsDutyRates={content.hsDutyRates}
-            onChange={(hsDutyRates) =>
-              updateContent((c) => ({ ...c, hsDutyRates }))
+            hsDutyRules={content.hsDutyRules || []}
+            onChange={(hsDutyRates, hsDutyRules) =>
+              updateContent((c) => ({ ...c, hsDutyRates, hsDutyRules }))
             }
           />
         )}
@@ -243,7 +253,16 @@ function CountriesEditor({
   onChange: (v: Country[]) => void;
 }) {
   function add() {
-    onChange([...countries, { code: "", name: "", flag: "", vat: 0 }]);
+    onChange([
+      ...countries,
+      {
+        code: "",
+        name: "",
+        flag: "",
+        vat: 0,
+        vatRule: { defaultVat: 0, categoryRates: {} },
+      },
+    ]);
   }
   function remove(i: number) {
     onChange(countries.filter((_, idx) => idx !== i));
@@ -251,6 +270,37 @@ function CountriesEditor({
   function update(i: number, field: keyof Country, value: string | number) {
     const next = [...countries];
     next[i] = { ...next[i], [field]: value };
+    onChange(next);
+  }
+  function updateDefaultVat(i: number, value: number) {
+    const next = [...countries];
+    const current = next[i];
+    next[i] = {
+      ...current,
+      vat: value,
+      vatRule: {
+        defaultVat: value,
+        categoryRates: current.vatRule?.categoryRates || {},
+      },
+    };
+    onChange(next);
+  }
+  function updateCategoryRates(i: number, raw: string) {
+    let categoryRates: Record<string, number> = {};
+    try {
+      categoryRates = raw.trim() ? JSON.parse(raw) : {};
+    } catch {
+      return;
+    }
+    const next = [...countries];
+    const current = next[i];
+    next[i] = {
+      ...current,
+      vatRule: {
+        defaultVat: current.vatRule?.defaultVat ?? current.vat,
+        categoryRates,
+      },
+    };
     onChange(next);
   }
 
@@ -264,7 +314,8 @@ function CountriesEditor({
               <th className="text-left py-2 font-medium">国旗</th>
               <th className="text-left py-2 font-medium">代码</th>
               <th className="text-left py-2 font-medium">名称</th>
-              <th className="text-left py-2 font-medium">VAT %</th>
+              <th className="text-left py-2 font-medium">默认 VAT %</th>
+              <th className="text-left py-2 font-medium">类目 VAT(JSON)</th>
               <th className="py-2 w-8"></th>
             </tr>
           </thead>
@@ -297,10 +348,18 @@ function CountriesEditor({
                     type="number"
                     step="0.01"
                     className={inputCls + " w-20"}
-                    value={c.vat}
+                    value={c.vatRule?.defaultVat ?? c.vat}
                     onChange={(e) =>
-                      update(i, "vat", parseFloat(e.target.value) || 0)
+                      updateDefaultVat(i, parseFloat(e.target.value) || 0)
                     }
+                  />
+                </td>
+                <td className="py-2 pr-2">
+                  <textarea
+                    className={inputCls + " w-48 min-h-16"}
+                    value={JSON.stringify(c.vatRule?.categoryRates || {}, null, 2)}
+                    onChange={(e) => updateCategoryRates(i, e.target.value)}
+                    placeholder='{"books":0.07}'
                   />
                 </td>
                 <td className="py-2 text-center">
@@ -315,6 +374,90 @@ function CountriesEditor({
       </div>
       <button className={btnAdd + " mt-3"} onClick={add}>
         + 添加国家
+      </button>
+    </div>
+  );
+}
+
+function ProductTaxCategoriesEditor({
+  categories,
+  onChange,
+}: {
+  categories: ProductTaxCategory[];
+  onChange: (v: ProductTaxCategory[]) => void;
+}) {
+  function add() {
+    onChange([
+      ...categories,
+      { id: "", name: "", description: "", hsPrefixes: [] },
+    ]);
+  }
+  function remove(i: number) {
+    onChange(categories.filter((_, idx) => idx !== i));
+  }
+  function update(
+    i: number,
+    field: keyof ProductTaxCategory,
+    value: string | string[]
+  ) {
+    const next = [...categories];
+    next[i] = { ...next[i], [field]: value };
+    onChange(next);
+  }
+
+  return (
+    <div>
+      <h2 className="text-lg font-semibold mb-4">商品税类</h2>
+      <div className="space-y-4">
+        {categories.map((category, i) => (
+          <div key={i} className="border border-gray-100 rounded-xl p-4">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex gap-2">
+                <input
+                  className={inputCls + " w-28"}
+                  placeholder="ID"
+                  value={category.id}
+                  onChange={(e) => update(i, "id", e.target.value)}
+                />
+                <input
+                  className={inputCls + " w-36"}
+                  placeholder="名称"
+                  value={category.name}
+                  onChange={(e) => update(i, "name", e.target.value)}
+                />
+              </div>
+              <button className={btnDel} onClick={() => remove(i)}>
+                &times;
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input
+                className={inputCls + " w-full"}
+                placeholder="描述"
+                value={category.description || ""}
+                onChange={(e) => update(i, "description", e.target.value)}
+              />
+              <input
+                className={inputCls + " w-full"}
+                placeholder="HS 前缀，逗号分隔"
+                value={(category.hsPrefixes || []).join(",")}
+                onChange={(e) =>
+                  update(
+                    i,
+                    "hsPrefixes",
+                    e.target.value
+                      .split(",")
+                      .map((item) => item.trim())
+                      .filter(Boolean)
+                  )
+                }
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+      <button className={btnAdd + " mt-3"} onClick={add}>
+        + 添加商品税类
       </button>
     </div>
   );
@@ -767,35 +910,129 @@ function ClearanceEditor({
 
 function HsEditor({
   hsDutyRates,
+  hsDutyRules,
   onChange,
 }: {
   hsDutyRates: Record<string, number>;
-  onChange: (v: Record<string, number>) => void;
+  hsDutyRules: HsDutyRule[];
+  onChange: (rates: Record<string, number>, rules: HsDutyRule[]) => void;
 }) {
   const entries = Object.entries(hsDutyRates);
 
   function add() {
-    onChange({ ...hsDutyRates, "": 0 });
+    onChange({ ...hsDutyRates, "": 0 }, hsDutyRules);
   }
   function remove(key: string) {
     const next = { ...hsDutyRates };
     delete next[key];
-    onChange(next);
+    onChange(next, hsDutyRules);
   }
   function updateKey(oldKey: string, newKey: string) {
     const next: Record<string, number> = {};
     for (const [k, v] of Object.entries(hsDutyRates)) {
       next[k === oldKey ? newKey : k] = v;
     }
-    onChange(next);
+    onChange(next, hsDutyRules);
   }
   function updateValue(key: string, value: number) {
-    onChange({ ...hsDutyRates, [key]: value });
+    onChange({ ...hsDutyRates, [key]: value }, hsDutyRules);
+  }
+  function addRuleVersion() {
+    onChange(hsDutyRates, [
+      ...hsDutyRules,
+      { effectiveFrom: "", effectiveTo: "", rates: {} },
+    ]);
+  }
+  function removeRuleVersion(i: number) {
+    onChange(
+      hsDutyRates,
+      hsDutyRules.filter((_, idx) => idx !== i)
+    );
+  }
+  function updateRuleVersion(
+    i: number,
+    field: keyof HsDutyRule,
+    value: string | Record<string, number>
+  ) {
+    const next = [...hsDutyRules];
+    next[i] = { ...next[i], [field]: value };
+    onChange(hsDutyRates, next);
+  }
+  function parseRatesText(raw: string): Record<string, number> | null {
+    try {
+      return raw.trim() ? JSON.parse(raw) : {};
+    } catch {
+      return null;
+    }
   }
 
   return (
     <div>
       <h2 className="text-lg font-semibold mb-4">HS 编码税率</h2>
+      <div className="mb-6">
+        <h3 className="text-sm font-medium text-apple-text mb-3">
+          版本化 HS 规则
+        </h3>
+        <div className="space-y-4">
+          {hsDutyRules.map((rule, i) => (
+            <div key={i} className="border border-gray-100 rounded-xl p-4">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-sm font-medium text-apple-secondary">
+                  版本 {i + 1}
+                </span>
+                <button className={btnDel} onClick={() => removeRuleVersion(i)}>
+                  &times;
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                <div>
+                  <label className="text-xs text-apple-secondary">生效日期</label>
+                  <input
+                    type="date"
+                    className={inputCls + " w-full"}
+                    value={rule.effectiveFrom}
+                    onChange={(e) =>
+                      updateRuleVersion(i, "effectiveFrom", e.target.value)
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-apple-secondary">结束日期</label>
+                  <input
+                    type="date"
+                    className={inputCls + " w-full"}
+                    value={rule.effectiveTo || ""}
+                    onChange={(e) =>
+                      updateRuleVersion(i, "effectiveTo", e.target.value)
+                    }
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs text-apple-secondary">
+                  税率映射(JSON)
+                </label>
+                <textarea
+                  className={inputCls + " w-full min-h-28"}
+                  value={JSON.stringify(rule.rates || {}, null, 2)}
+                  onChange={(e) => {
+                    const parsed = parseRatesText(e.target.value);
+                    if (parsed) updateRuleVersion(i, "rates", parsed);
+                  }}
+                  placeholder='{"4202":0.08,"6109":0.12}'
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+        <button className={btnAdd + " mt-3"} onClick={addRuleVersion}>
+          + 添加 HS 规则版本
+        </button>
+      </div>
+
+      <h3 className="text-sm font-medium text-apple-text mb-3">
+        旧版 HS 税率回退表
+      </h3>
       <table className="w-full text-sm">
         <thead>
           <tr className="text-apple-secondary border-b">
@@ -848,7 +1085,7 @@ function PolicyEditor({
   policyTimeline: PolicyTimeline[];
   onChange: (v: PolicyTimeline[]) => void;
 }) {
-  function add() {
+      function add() {
     onChange([
       ...policyTimeline,
       {
@@ -862,6 +1099,7 @@ function PolicyEditor({
         smallParcelFixedDutyEUR: 0,
         customsClearanceFeeArrivalEUR: 0,
         customsClearanceFeeIossEUR: 0,
+        vatBaseIncludesShipping: true,
         vatBaseIncludesCustomsClearanceFee: false,
       },
     ]);
@@ -896,6 +1134,7 @@ function PolicyEditor({
 
   const checkFields: { key: keyof PolicyTimeline; label: string }[] = [
     { key: "dutyBaseIncludesShipping", label: "关税基数含运费" },
+    { key: "vatBaseIncludesShipping", label: "VAT基数含物流成本" },
     {
       key: "vatBaseIncludesCustomsClearanceFee",
       label: "VAT基数含清关费",

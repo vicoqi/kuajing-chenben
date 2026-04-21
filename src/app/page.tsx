@@ -16,6 +16,13 @@ function fmt(n: number): string {
   return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
+function formatDateLabel(dateStr: string): string {
+  if (!dateStr) return "-";
+  const parts = dateStr.split("-");
+  if (parts.length !== 3) return dateStr;
+  return `${parts[0]}年${parts[1]}月${parts[2]}日`;
+}
+
 export default function Home() {
   const [rules, setRules] = useState<RulesConfig | null>(null);
   const [rates, setRates] = useState<FallbackRates>({ EUR: 1 });
@@ -59,6 +66,8 @@ export default function Home() {
     (params: {
       itemValue: number;
       shipping: number;
+      otherFulfillmentFee: number;
+      productTaxCategoryId?: string;
       currency: string;
       country: string;
       paymentMethod: string;
@@ -75,6 +84,8 @@ export default function Home() {
         rules,
         itemValue: params.itemValue,
         shipping: params.shipping,
+        otherFulfillmentFee: params.otherFulfillmentFee,
+        productTaxCategoryId: params.productTaxCategoryId,
         currency: params.currency,
         country: params.country,
         paymentMethod: params.paymentMethod,
@@ -93,11 +104,42 @@ export default function Home() {
 
   const handleCopy = useCallback(() => {
     if (!result) return;
+    const taxModeLabel = result.taxMode === "ioss" ? "IOSS" : "到岸";
+    const dutyModeLabel =
+      result.dutyMode === "manual_rate"
+        ? "手动税率"
+        : result.dutyMode === "hs_code"
+        ? "HS编码"
+        : "按政策";
+    const dutyDetail =
+      result.dutyMode === "manual_rate"
+        ? `${(result.dutyRate * 100).toFixed(2)}%`
+        : result.dutyMode === "hs_code"
+        ? result.hsMatchedPrefix
+          ? `HS ${result.hsMatchedPrefix}`
+          : result.hsCode || "未匹配到税率"
+        : "按当前政策规则";
+    const summaryLines = [
+      `政策日期: ${formatDateLabel(result.calculationDate)}`,
+      `商品税类: ${result.productTaxCategoryName || "标准税率"}`,
+      `税务模式: ${taxModeLabel}`,
+      `关税模式: ${dutyModeLabel} · ${dutyDetail}`,
+      `清关渠道: ${result.clearanceProviderName || "政策默认"}`,
+    ];
     const lines = result.breakdown.map(
       (item) => `${item.label}: ${item.symbol} ${fmt(item.amount)}`
     );
-    const total = `总计: ${result.symbol} ${fmt(result.totalInCurrency)}`;
-    const text = [...lines, total].join("\n");
+    const warningLines = result.warnings.map(
+      (warning) => `提醒: ${warning.message}`
+    );
+    const total = `订单履约总成本: ${result.symbol} ${fmt(result.totalInCurrency)}`;
+    const text = [
+      "订单履约成本明细",
+      ...summaryLines,
+      ...warningLines,
+      ...lines,
+      total,
+    ].join("\n");
     navigator.clipboard.writeText(text).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -124,10 +166,10 @@ export default function Home() {
       {/* Header */}
       <div className="px-5 pt-8 pb-4">
         <h1 className="text-2xl font-bold text-apple-text">
-          跨境卖家价格核算
+          跨境卖家履约成本核算
         </h1>
         <p className="text-sm text-apple-secondary mt-1">
-          全链路成本估算与售价推算
+          按国家、政策与渠道快速试算订单履约总成本
         </p>
       </div>
 
@@ -188,7 +230,7 @@ export default function Home() {
                   onClick={handleCopy}
                   className="w-full bg-apple-bg rounded-2xl px-4 py-3 text-sm font-medium text-apple-text active:scale-[0.98] transition-all"
                 >
-                  {copied ? "已复制" : "复制明细"}
+                  {copied ? "已复制" : "复制履约明细"}
                 </button>
               </div>
             )}

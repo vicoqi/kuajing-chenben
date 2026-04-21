@@ -8,10 +8,6 @@ interface PieChartProps {
   breakdown: BreakdownItem[];
 }
 
-function fmt(n: number): string {
-  return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-}
-
 export default function PieChart({ breakdown }: PieChartProps) {
   const total = breakdown.reduce((sum, item) => sum + item.amountEUR, 0);
   if (total === 0) {
@@ -23,7 +19,6 @@ export default function PieChart({ breakdown }: PieChartProps) {
   }
 
   const slices: { label: string; percent: number; color: string }[] = [];
-  let cumulativePercent = 0;
 
   breakdown.forEach((item, i) => {
     const percent = item.amountEUR / total;
@@ -32,7 +27,6 @@ export default function PieChart({ breakdown }: PieChartProps) {
       percent,
       color: COLORS[i % COLORS.length],
     });
-    cumulativePercent += percent;
   });
 
   // Build SVG path arcs

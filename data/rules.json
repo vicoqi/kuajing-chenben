@@ -37,9 +37,31 @@
     { "code": "HKD", "name": "港币", "symbol": "HK$" },
     { "code": "EUR", "name": "欧元", "symbol": "€" }
   ],
+  "productTaxCategories": [],
   "paymentMethods": [
-    { "id": "credit_card", "name": "全币种信用卡", "rate": 0.015, "checkoutRate": 0.015, "importTaxRate": 0.015 },
-    { "id": "wise", "name": "Wise", "rate": 0.004, "checkoutRate": 0.004, "importTaxRate": 0.004 },
+    {
+      "id": "credit_card",
+      "name": "全币种信用卡",
+      "providerKey": "paypal_expanded_checkout_cards",
+      "rate": 0.0289,
+      "checkoutRate": 0.0289,
+      "importTaxRate": 0.0289,
+      "fixedFeeCurrency": "USD",
+      "checkoutFixedFee": 0.29,
+      "importTaxFixedFee": 0
+    },
+    { "id": "wise", "name": "Wise", "providerKey": "wise", "rate": 0.004, "checkoutRate": 0.004, "importTaxRate": 0.004 },
+    {
+      "id": "stripe_cards",
+      "name": "Stripe 标准卡支付",
+      "providerKey": "stripe_standard_cards",
+      "rate": 0.029,
+      "checkoutRate": 0.029,
+      "importTaxRate": 0.029,
+      "fixedFeeCurrency": "USD",
+      "checkoutFixedFee": 0.3,
+      "importTaxFixedFee": 0
+    },
     { "id": "digital_bank", "name": "数字银行 (ZA Bank)", "rate": 0.005, "checkoutRate": 0.005, "importTaxRate": 0.005 },
     { "id": "virtual_card", "name": "虚拟信用卡", "rate": 0.01, "checkoutRate": 0.01, "importTaxRate": 0.01 }
   ],
@@ -79,6 +101,7 @@
       "smallParcelFixedDutyEUR": 0,
       "customsClearanceFeeArrivalEUR": 3,
       "customsClearanceFeeIossEUR": 0,
+      "vatBaseIncludesShipping": true,
       "vatBaseIncludesCustomsClearanceFee": true
     },
     {
@@ -91,6 +114,7 @@
       "smallParcelFixedDutyEUR": 2,
       "customsClearanceFeeArrivalEUR": 3,
       "customsClearanceFeeIossEUR": 0,
+      "vatBaseIncludesShipping": true,
       "vatBaseIncludesCustomsClearanceFee": true
     }
   ],

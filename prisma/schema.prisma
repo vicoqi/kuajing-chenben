@@ -16,3 +16,70 @@ model RuleConfig {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+model SourceSnapshot {
+  id            String   @id @default(cuid())
+  sourceType    String
+  sourceKey     String
+  sourceUrl     String?
+  fetchedAt     DateTime @default(now())
+  status        String   @default("fetched")
+  rawContent    String
+  parsedContent String?
+  parseError    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([sourceType, sourceKey, fetchedAt])
+}
+
+model RuleDraft {
+  id                       String           @id @default(cuid())
+  version                  String
+  status                   String           @default("draft")
+  content                  String
+  validationSummary        String?
+  diffSummary              String?
+  generatedFromSnapshotIds String?
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
+  publishLogs              RulePublishLog[]
+
+  @@index([status, createdAt])
+  @@index([version])
+}
+
+model RulePublishLog {
+  id               String   @id @default(cuid())
+  draftId          String
+  publishedVersion String
+  operator         String?
+  notes            String?
+  publishedAt      DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  draft RuleDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+
+  @@index([draftId, publishedAt])
+  @@index([publishedVersion])
+}
+
+model SourceRegistry {
+  id            String    @id @default(cuid())
+  key           String    @unique
+  name          String
+  sourceType    String
+  sourceUrl     String
+  collectorKind String
+  fetchMode     String    @default("json")
+  parserKind    String
+  config        String?
+  isEnabled     Boolean   @default(true)
+  lastFetchedAt DateTime?
+  lastRunStatus String?
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([isEnabled, key])
+}

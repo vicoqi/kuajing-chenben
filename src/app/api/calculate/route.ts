@@ -19,6 +19,7 @@ export async function POST(request: NextRequest) {
     rules,
     itemValue: body.itemValue || 0,
     shipping: body.shipping || 0,
+    otherFulfillmentFee: body.otherFulfillmentFee || 0,
     currency: body.currency || "CNY",
     country: body.country || "DE",
     paymentMethod: body.paymentMethod || "credit_card",

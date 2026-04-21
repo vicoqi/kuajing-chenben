@@ -22,7 +22,6 @@ export default function FloatingCard({
   if (!result) return null;
 
   // Convert total to the given currency
-  const srcRate = rates[result.currency] || 1;
   const dstRate = rates[currency] || 1;
   const totalInDisplay =
     currency === result.currency
@@ -41,7 +40,7 @@ export default function FloatingCard({
     <div className="fixed bottom-0 left-0 right-0 bg-white shadow-[0_-2px_20px_rgba(0,0,0,0.08)] px-5 py-4 z-50">
       <div className="max-w-lg mx-auto flex items-center justify-between">
         <div>
-          <div className="text-xs text-apple-secondary">预估总成本</div>
+          <div className="text-xs text-apple-secondary">订单履约总成本</div>
           <div className="text-xl font-bold text-apple-text">
             {symbol} {fmt(totalInDisplay)}
           </div>

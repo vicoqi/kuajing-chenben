@@ -7,6 +7,8 @@ import type {
   CalculateResult,
   PolicyTimeline,
   HsDutyRates,
+  HsDutyRule,
+  CalculationWarning,
 } from "../types";
 
 function isNumber(value: unknown): value is number {
@@ -24,9 +26,9 @@ function todayISODate(): string {
 function resolvePolicy(
   rules: { policyTimeline?: PolicyTimeline[] },
   calculationDate: string
-): Partial<PolicyTimeline> {
+): { policy: Partial<PolicyTimeline>; exactMatched: boolean } {
   const timeline = rules.policyTimeline || [];
-  if (!timeline.length) return {};
+  if (!timeline.length) return { policy: {}, exactMatched: false };
 
   const date = calculationDate || todayISODate();
   let matched: PolicyTimeline | null = null;
@@ -44,7 +46,7 @@ function resolvePolicy(
     }
   });
 
-  if (matched) return matched;
+  if (matched) return { policy: matched, exactMatched: true };
 
   let latestBefore: PolicyTimeline | null = null;
   timeline.forEach(function (policy) {
@@ -59,7 +61,10 @@ function resolvePolicy(
     }
   });
 
-  return latestBefore || timeline[0] || {};
+  return {
+    policy: latestBefore || timeline[0] || {},
+    exactMatched: false,
+  };
 }
 
 function parseRate(value: unknown): number | null {
@@ -108,10 +113,67 @@ function resolveDutyMode(dutyMode: string): string {
   return "policy";
 }
 
+function resolveHsDutyRates(
+  rules: { hsDutyRules?: HsDutyRule[]; hsDutyRates?: HsDutyRates },
+  calculationDate: string
+): {
+  rates: HsDutyRates;
+  exactMatched: boolean;
+  usedVersionedRules: boolean;
+} {
+  const versionedRules = rules.hsDutyRules || [];
+  if (!versionedRules.length) {
+    return {
+      rates: rules.hsDutyRates || {},
+      exactMatched: true,
+      usedVersionedRules: false,
+    };
+  }
+
+  const date = calculationDate || todayISODate();
+  let matched: HsDutyRule | null = null;
+
+  versionedRules.forEach(function (rule) {
+    const from = rule.effectiveFrom || "0000-01-01";
+    const to = rule.effectiveTo || "9999-12-31";
+    if (date >= from && date <= to) {
+      if (!matched || from > (matched.effectiveFrom || "0000-01-01")) {
+        matched = rule;
+      }
+    }
+  });
+
+  if (matched) {
+    return {
+      rates: matched.rates || {},
+      exactMatched: true,
+      usedVersionedRules: true,
+    };
+  }
+
+  let latestBefore: HsDutyRule | null = null;
+  versionedRules.forEach(function (rule) {
+    const from = rule.effectiveFrom || "0000-01-01";
+    if (from <= date) {
+      if (!latestBefore || from > (latestBefore.effectiveFrom || "0000-01-01")) {
+        latestBefore = rule;
+      }
+    }
+  });
+
+  return {
+    rates: (latestBefore || versionedRules[0] || { rates: {} }).rates || {},
+    exactMatched: false,
+    usedVersionedRules: true,
+  };
+}
+
 export function calculate(params: CalculateParams): CalculateResult {
   const rules = params.rules || ({} as CalculateParams["rules"]);
   const itemValue = params.itemValue || 0;
   const shipping = params.shipping || 0;
+  const otherFulfillmentFeeInput = params.otherFulfillmentFee || 0;
+  const productTaxCategoryId = params.productTaxCategoryId || "";
   const currency = params.currency;
   const country = params.country;
   const paymentMethod = params.paymentMethod;
@@ -122,21 +184,66 @@ export function calculate(params: CalculateParams): CalculateResult {
   const clearanceProvider = params.clearanceProvider || "policy_default";
   const calculationDate = params.calculationDate || todayISODate();
   const rates = params.rates;
-  const policy = resolvePolicy(rules, calculationDate);
+  const resolvedPolicy = resolvePolicy(rules, calculationDate);
+  const policy = resolvedPolicy.policy;
+  const warnings: CalculationWarning[] = [];
 
   const countries = rules.countries || [];
   const paymentMethods = rules.paymentMethods || [];
   const currencies = rules.currencies || [];
+  const productTaxCategories = rules.productTaxCategories || [];
   const clearanceProviders = rules.clearanceProviders || [];
 
   const countryConfig = countries.find(function (c) {
     return c.code === country;
   });
-  const vatRate = countryConfig ? countryConfig.vat : 0.2;
+  const selectedProductTaxCategory = productTaxCategories.find(function (category) {
+    return category.id === productTaxCategoryId;
+  });
+  if (productTaxCategoryId && !selectedProductTaxCategory) {
+    warnings.push({
+      code: "product_tax_category_not_found",
+      message: `未找到商品税类 ${productTaxCategoryId} 的配置，已回退到国家标准 VAT。`,
+    });
+  }
+  if (!countryConfig) {
+    warnings.push({
+      code: "country_not_found",
+      message: `未找到目的国 ${country} 的税率配置，已回退到默认 VAT 20%。`,
+    });
+  }
+  const defaultVatRate = countryConfig
+    ? isNumber(countryConfig.vatRule?.defaultVat)
+      ? countryConfig.vatRule!.defaultVat
+      : countryConfig.vat
+    : 0.2;
+  const categoryVatRate =
+    selectedProductTaxCategory &&
+    countryConfig?.vatRule?.categoryRates &&
+    isNumber(countryConfig.vatRule.categoryRates[selectedProductTaxCategory.id])
+      ? countryConfig.vatRule.categoryRates[selectedProductTaxCategory.id]
+      : null;
+  if (
+    selectedProductTaxCategory &&
+    countryConfig &&
+    !isNumber(categoryVatRate)
+  ) {
+    warnings.push({
+      code: "vat_category_rate_not_found",
+      message: `目的国 ${country} 未配置商品税类 ${selectedProductTaxCategory.name} 的 VAT，已回退到标准 VAT。`,
+    });
+  }
+  const vatRate = isNumber(categoryVatRate) ? categoryVatRate : defaultVatRate;
 
   const paymentConfig = paymentMethods.find(function (p) {
     return p.id === paymentMethod;
   });
+  if (!paymentConfig) {
+    warnings.push({
+      code: "payment_method_not_found",
+      message: `未找到支付渠道 ${paymentMethod} 的费率配置，已回退到默认费率。`,
+    });
+  }
   const paymentRate = asNumber(
     paymentConfig && paymentConfig.rate,
     0.015
@@ -149,17 +256,44 @@ export function calculate(params: CalculateParams): CalculateResult {
     paymentConfig && paymentConfig.importTaxRate,
     paymentRate
   );
+  const fixedFeeCurrency =
+    (paymentConfig && paymentConfig.fixedFeeCurrency) || currency;
+  const checkoutFixedFee = asNumber(
+    paymentConfig && paymentConfig.checkoutFixedFee,
+    asNumber(paymentConfig && paymentConfig.fixedFee, 0)
+  );
+  const importTaxFixedFee = asNumber(
+    paymentConfig && paymentConfig.importTaxFixedFee,
+    0
+  );
 
   const currencyConfig = currencies.find(function (c) {
     return c.code === currency;
   });
   const symbol = currencyConfig ? currencyConfig.symbol : "";
+  if (!currencyConfig || !rates[currency] || rates[currency] <= 0) {
+    warnings.push({
+      code: "currency_rate_not_found",
+      message: `未找到币种 ${currency} 的有效汇率，已回退到默认汇率 1。`,
+    });
+  }
 
   let eurRate = rates[currency] || 1;
   if (eurRate <= 0) eurRate = 1;
+  let fixedFeeCurrencyRate = rates[fixedFeeCurrency] || 1;
+  if (fixedFeeCurrencyRate <= 0) {
+    fixedFeeCurrencyRate = 1;
+  }
+  if ((checkoutFixedFee > 0 || importTaxFixedFee > 0) && (!rates[fixedFeeCurrency] || rates[fixedFeeCurrency] <= 0)) {
+    warnings.push({
+      code: "payment_fixed_fee_currency_not_found",
+      message: `未找到支付固定手续费币种 ${fixedFeeCurrency} 的有效汇率，已回退到默认汇率 1。`,
+    });
+  }
 
   const itemValueEUR = itemValue / eurRate;
   const shippingEUR = shipping / eurRate;
+  const otherFulfillmentFeeEUR = otherFulfillmentFeeInput / eurRate;
   const declaredEUR = itemValueEUR + shippingEUR;
 
   const dutyThresholdEUR = asNumber(
@@ -171,10 +305,8 @@ export function calculate(params: CalculateParams): CalculateResult {
     asNumber(rules.dutyRate, 0.05)
   );
   const manualDutyRate = normalizeRateInput(manualDutyRateInput);
-  const hsDutyMatch = resolveHSDutyRate(
-    rules.hsDutyRates || {},
-    hsCodeInput
-  );
+  const resolvedHsDutyRates = resolveHsDutyRates(rules, calculationDate);
+  const hsDutyMatch = resolveHSDutyRate(resolvedHsDutyRates.rates, hsCodeInput);
 
   let dutyRate: number = policyDutyRate;
   let dutyRateSource: string = "policy";
@@ -187,11 +319,23 @@ export function calculate(params: CalculateParams): CalculateResult {
     }
   }
   if (dutyMode === "hs_code") {
+    if (resolvedHsDutyRates.usedVersionedRules && !resolvedHsDutyRates.exactMatched) {
+      warnings.push({
+        code: "hs_rule_version_not_matched",
+        message: `未找到 ${calculationDate} 的精确 HS 关税规则版本，已回退到最近可用版本。`,
+      });
+    }
     if (isNumber(hsDutyMatch.rate)) {
       dutyRate = hsDutyMatch.rate!;
       dutyRateSource = "hs_code";
     } else {
       dutyRateSource = "policy_fallback_hs_not_found";
+      warnings.push({
+        code: "hs_rate_not_found",
+        message: hsCodeInput
+          ? `未匹配到 HS Code ${hsCodeInput} 的税率，已回退到政策默认关税。`
+          : "未提供可匹配的 HS Code，已回退到政策默认关税。",
+      });
     }
   }
   dutyRate = dutyRate < 0 ? 0 : dutyRate;
@@ -228,6 +372,18 @@ export function calculate(params: CalculateParams): CalculateResult {
   const clearanceConfig = clearanceProviders.find(function (provider) {
     return provider.id === clearanceProvider;
   });
+  if (!resolvedPolicy.exactMatched) {
+    warnings.push({
+      code: "policy_not_matched",
+      message: `未找到 ${calculationDate} 的精确政策区间，已回退到最近可用政策。`,
+    });
+  }
+  if (!clearanceConfig) {
+    warnings.push({
+      code: "clearance_provider_not_found",
+      message: `未找到清关渠道 ${clearanceProvider} 的配置，已回退到政策默认。`,
+    });
+  }
   const useProviderOverride =
     clearanceConfig &&
     clearanceConfig.id !== "policy_default" &&
@@ -245,7 +401,11 @@ export function calculate(params: CalculateParams): CalculateResult {
   const customsFee =
     taxMode === "ioss" ? customsFeeIossEUR : customsFeeArrivalEUR;
 
-  let vatBaseEUR = declaredEUR + duty;
+  let vatBaseEUR = itemValueEUR;
+  if (policy.vatBaseIncludesShipping !== false) {
+    vatBaseEUR += shippingEUR;
+  }
+  vatBaseEUR += duty;
   if (
     taxMode !== "ioss" &&
     policy.vatBaseIncludesCustomsClearanceFee !== false
@@ -258,11 +418,16 @@ export function calculate(params: CalculateParams): CalculateResult {
     declaredEUR + (taxMode === "ioss" ? vat : 0);
   const importBaseEUR =
     duty + customsFee + (taxMode === "arrival" ? vat : 0);
+  const checkoutFixedFeeEUR = checkoutFixedFee / fixedFeeCurrencyRate;
+  const importTaxFixedFeeEUR = importTaxFixedFee / fixedFeeCurrencyRate;
   const paymentCostEUR =
-    checkoutBaseEUR * checkoutRate + importBaseEUR * importTaxRate;
+    checkoutBaseEUR * checkoutRate +
+    importBaseEUR * importTaxRate +
+    checkoutFixedFeeEUR +
+    importTaxFixedFeeEUR;
 
   const totalEUR =
-    declaredEUR + duty + customsFee + vat + paymentCostEUR;
+    declaredEUR + duty + customsFee + vat + paymentCostEUR + otherFulfillmentFeeEUR;
 
   const totalInCurrency = totalEUR * eurRate;
 
@@ -272,6 +437,7 @@ export function calculate(params: CalculateParams): CalculateResult {
   const vatInCurrency = vat * eurRate;
   const customsFeeInCurrency = customsFee * eurRate;
   const paymentCostInCurrency = paymentCostEUR * eurRate;
+  const otherFulfillmentFeeInCurrency = otherFulfillmentFeeEUR * eurRate;
 
   const dutyLabel = dutyFixedEUR > 0
     ? "欧盟关税（比例 + 固定）"
@@ -286,14 +452,14 @@ export function calculate(params: CalculateParams): CalculateResult {
         "%)";
   const breakdown = [
     {
-      label: "商品本金",
+      label: "商品价值",
       amountEUR: itemValueEUR,
       amount: itemInCurrency,
       currency: currency,
       symbol: symbol,
     },
     {
-      label: "国际运费",
+      label: "物流成本",
       amountEUR: shippingEUR,
       amount: shippingInCurrency,
       currency: currency,
@@ -314,7 +480,7 @@ export function calculate(params: CalculateParams): CalculateResult {
       symbol: symbol,
     },
     {
-      label: "清关代办费",
+      label: "清关费",
       amountEUR: customsFee,
       amount: customsFeeInCurrency,
       currency: currency,
@@ -327,12 +493,24 @@ export function calculate(params: CalculateParams): CalculateResult {
       currency: currency,
       symbol: symbol,
     },
+    {
+      label: "其他履约费用",
+      amountEUR: otherFulfillmentFeeEUR,
+      amount: otherFulfillmentFeeInCurrency,
+      currency: currency,
+      symbol: symbol,
+    },
   ];
 
   return {
     declaredEUR: declaredEUR,
     itemValueEUR: itemValueEUR,
     shippingEUR: shippingEUR,
+    otherFulfillmentFee: otherFulfillmentFeeEUR,
+    productTaxCategoryId: productTaxCategoryId,
+    productTaxCategoryName: selectedProductTaxCategory
+      ? selectedProductTaxCategory.name
+      : null,
     thresholdBasis: thresholdBasis,
     thresholdBasisValueEUR: thresholdBasisValueEUR,
     dutyBaseEUR: dutyBaseEUR,
@@ -361,6 +539,7 @@ export function calculate(params: CalculateParams): CalculateResult {
       : "政策默认",
     calculationDate: calculationDate,
     policy: policy,
+    warnings: warnings,
     breakdown: breakdown,
   };
 }

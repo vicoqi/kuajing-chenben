@@ -1,23 +1,11 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import type { RulesConfig } from "@/types";
+import type { RulesConfig, CalculationInput, ProductTaxCategory } from "@/types";
 
 interface InputFormProps {
   rules: RulesConfig;
-  onCalculate: (params: {
-    itemValue: number;
-    shipping: number;
-    currency: string;
-    country: string;
-    paymentMethod: string;
-    taxMode: string;
-    dutyMode: string;
-    manualDutyRate: string;
-    hsCode: string;
-    clearanceProvider: string;
-    calculationDate: string;
-  }) => void;
+  onCalculate: (params: CalculationInput) => void;
 }
 
 function formatDateISO(dateStr: string): string {
@@ -36,47 +24,43 @@ function formatPolicyLabel(policy: { effectiveFrom: string; effectiveTo?: string
 export default function InputForm({ rules, onCalculate }: InputFormProps) {
   const [itemValue, setItemValue] = useState<string>("0");
   const [shipping, setShipping] = useState<string>("0");
-  const [currency, setCurrency] = useState<string>("");
-  const [country, setCountry] = useState<string>("");
-  const [paymentMethod, setPaymentMethod] = useState<string>("");
-  const [taxMode, setTaxMode] = useState<string>("");
-  const [dutyMode, setDutyMode] = useState<string>("");
+  const [otherFulfillmentFee, setOtherFulfillmentFee] = useState<string>("0");
+  const [productTaxCategoryId, setProductTaxCategoryId] = useState<string>("");
+  const [currency, setCurrency] = useState<string>(
+    () => rules.currencies?.[0]?.code || ""
+  );
+  const [country, setCountry] = useState<string>(
+    () => rules.countries?.[0]?.code || ""
+  );
+  const [paymentMethod, setPaymentMethod] = useState<string>(
+    () => rules.paymentMethods?.[0]?.id || ""
+  );
+  const [taxMode, setTaxMode] = useState<string>(
+    () => rules.taxModes?.[0]?.id || ""
+  );
+  const [dutyMode, setDutyMode] = useState<string>(
+    () => rules.dutyModes?.[0]?.id || ""
+  );
   const [manualDutyRate, setManualDutyRate] = useState<string>("");
   const [hsCode, setHsCode] = useState<string>("");
-  const [clearanceProvider, setClearanceProvider] = useState<string>("");
-  const [calculationDate, setCalculationDate] = useState<string>("");
+  const [clearanceProvider, setClearanceProvider] = useState<string>(
+    () => rules.clearanceProviders?.[0]?.id || ""
+  );
+  const [calculationDate, setCalculationDate] = useState<string>(
+    () => new Date().toISOString().slice(0, 10)
+  );
+  const [shippingHelpOpen, setShippingHelpOpen] = useState(false);
+  const [otherFulfillmentFeeHelpOpen, setOtherFulfillmentFeeHelpOpen] = useState(false);
   const [dutyHelpOpen, setDutyHelpOpen] = useState(false);
   const [clearanceHelpOpen, setClearanceHelpOpen] = useState(false);
-
-  // Initialize defaults from rules
-  useEffect(() => {
-    if (!rules) return;
-    const currencies = rules.currencies || [];
-    const countries = rules.countries || [];
-    const paymentMethods = rules.paymentMethods || [];
-    const taxModes = rules.taxModes || [];
-    const dutyModes = rules.dutyModes || [];
-    const clearanceProviders = rules.clearanceProviders || [];
-
-    if (currencies.length > 0 && !currency) setCurrency(currencies[0].code);
-    if (countries.length > 0 && !country) setCountry(countries[0].code);
-    if (paymentMethods.length > 0 && !paymentMethod) setPaymentMethod(paymentMethods[0].id);
-    if (taxModes.length > 0 && !taxMode) setTaxMode(taxModes[0].id);
-    if (dutyModes.length > 0 && !dutyMode) setDutyMode(dutyModes[0].id);
-    if (clearanceProviders.length > 0 && !clearanceProvider) setClearanceProvider(clearanceProviders[0].id);
-
-    // Default calculation date to today
-    if (!calculationDate) {
-      const today = new Date().toISOString().slice(0, 10);
-      setCalculationDate(today);
-    }
-  }, [rules]);
 
   // Auto-calculate on every input change
   const doCalculate = useCallback(() => {
     onCalculate({
       itemValue: parseFloat(itemValue) || 0,
       shipping: parseFloat(shipping) || 0,
+      otherFulfillmentFee: parseFloat(otherFulfillmentFee) || 0,
+      productTaxCategoryId: productTaxCategoryId || undefined,
       currency: currency,
       country: country,
       paymentMethod: paymentMethod,
@@ -88,7 +72,7 @@ export default function InputForm({ rules, onCalculate }: InputFormProps) {
       calculationDate: calculationDate,
     });
   }, [
-    itemValue, shipping, currency, country, paymentMethod,
+    itemValue, shipping, otherFulfillmentFee, productTaxCategoryId, currency, country, paymentMethod,
     taxMode, dutyMode, manualDutyRate, hsCode, clearanceProvider,
     calculationDate, onCalculate,
   ]);
@@ -103,6 +87,8 @@ export default function InputForm({ rules, onCalculate }: InputFormProps) {
 
   const currencies = rules.currencies || [];
   const countries = rules.countries || [];
+  const productTaxCategories: ProductTaxCategory[] =
+    rules.productTaxCategories || [];
   const paymentMethods = rules.paymentMethods || [];
   const taxModes = rules.taxModes || [];
   const dutyModes = rules.dutyModes || [];
@@ -147,16 +133,89 @@ export default function InputForm({ rules, onCalculate }: InputFormProps) {
           </div>
         </div>
 
+        {productTaxCategories.length > 0 && (
+          <div>
+            <label className="text-sm font-medium text-apple-text mb-1.5 block">
+              商品税类
+            </label>
+            <select
+              value={productTaxCategoryId}
+              onChange={(e) => setProductTaxCategoryId(e.target.value)}
+              className="w-full bg-apple-bg rounded-xl px-4 py-3 text-base outline-none focus:ring-2 focus:ring-apple-blue"
+            >
+              <option value="">标准税率</option>
+              {productTaxCategories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <div>
-          <label className="text-sm font-medium text-apple-text mb-1.5 block">
-            国际运费
-          </label>
+          <div className="flex items-center gap-2 mb-1.5">
+            <label className="text-sm font-medium text-apple-text">
+              物流成本
+            </label>
+            <button
+              type="button"
+              onClick={() => setShippingHelpOpen(!shippingHelpOpen)}
+              className="w-5 h-5 rounded-full bg-apple-secondary/20 text-apple-secondary text-xs flex items-center justify-center"
+              aria-label="查看物流成本说明"
+            >
+              ?
+            </button>
+          </div>
+          {shippingHelpOpen && (
+            <div className="mb-2 rounded-xl bg-apple-bg px-3 py-2 text-xs leading-5 text-apple-secondary">
+              默认按全链路物流总成本理解，通常可包含国内集货、国际运输和末端派送。
+              如果你的报价已经是整包物流价，就不要再单独重复计入头程或尾程。
+            </div>
+          )}
           <div className="flex gap-2">
             <input
               type="number"
               inputMode="decimal"
               value={shipping}
               onChange={(e) => setShipping(e.target.value)}
+              className="flex-1 bg-apple-bg rounded-xl px-4 py-3 text-base outline-none focus:ring-2 focus:ring-apple-blue"
+              placeholder="0.00"
+            />
+            <div className="bg-apple-bg rounded-xl px-4 py-3 text-base text-apple-secondary flex items-center min-w-[60px] justify-center">
+              {selectedCurrencySymbol || currency}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center gap-2 mb-1.5">
+            <label className="text-sm font-medium text-apple-text">
+              其他履约费用
+            </label>
+            <button
+              type="button"
+              onClick={() =>
+                setOtherFulfillmentFeeHelpOpen(!otherFulfillmentFeeHelpOpen)
+              }
+              className="w-5 h-5 rounded-full bg-apple-secondary/20 text-apple-secondary text-xs flex items-center justify-center"
+              aria-label="查看其他履约费用说明"
+            >
+              ?
+            </button>
+          </div>
+          {otherFulfillmentFeeHelpOpen && (
+            <div className="mb-2 rounded-xl bg-apple-bg px-3 py-2 text-xs leading-5 text-apple-secondary">
+              用于录入按单发生、但不属于商品成本、物流、税费、清关费或支付汇损的其他履约成本，
+              例如保险费、特殊申报费、偏远地区附加费或临时渠道附加费。
+            </div>
+          )}
+          <div className="flex gap-2">
+            <input
+              type="number"
+              inputMode="decimal"
+              value={otherFulfillmentFee}
+              onChange={(e) => setOtherFulfillmentFee(e.target.value)}
               className="flex-1 bg-apple-bg rounded-xl px-4 py-3 text-base outline-none focus:ring-2 focus:ring-apple-blue"
               placeholder="0.00"
             />

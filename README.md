@@ -81,6 +81,9 @@ cp .env.example .env
 | `DATABASE_URL` | SQLite 数据库路径 | `file:./prisma/dev.db` |
 | `DEV_ORIGINS` | 局域网开发 IP（逗号分隔） | 空 |
 | `ADMIN_PASSWORD` | 后台管理密码 | `admin123` |
+| `RULE_PRODUCTION_SCHEDULER_TOKEN` | 外部调度器调用批量采集 API 的 token | 空 |
+| `CRON_SECRET` | Vercel Cron 自动注入的 Bearer token | 空 |
+| `RULE_PRODUCTION_LOG_FILE` | 规则采集运行日志文件路径 | `./logs/rule-production.log` |
 
 ### 初始化数据库
 
@@ -119,8 +122,38 @@ npm run dev -- -H 0.0.0.0
 
 后台功能：
 - **仪表盘**：当前配置概览
+- **规则生产**：Source Registry、批量运行、导入和草稿发布
 - **规则编辑**：7 个 Tab 编辑国家、币种、支付渠道、税务/关税模式、清关渠道、HS 编码、政策时间线
 - **历史版本**：查看所有版本，支持一键回滚
+
+当前已接通的自动采集 source：
+- **ECB 汇率 API**：自动更新 `fallbackRates`
+- **EU VAT 官方页面**：自动抓取标准 VAT 并生成 `RuleDraft`
+- **德国 BMF 官方页面**：自动抓取德国标准 VAT，并覆盖 `DE` 国家规则
+- **法国 Economy 官方页面**：自动抓取法国标准 VAT，并覆盖 `FR` 国家规则
+  当前已切到 `impots.gouv.fr` 的可抓来源
+- **西班牙官方企业税务页面**：自动抓取西班牙标准 VAT，并覆盖 `ES` 国家规则
+- **荷兰 Government.nl 官方页面**：自动抓取荷兰标准 VAT，并覆盖 `NL` 国家规则
+- **波兰 podatki.gov.pl 官方页面**：自动抓取波兰标准 VAT，并覆盖 `PL` 国家规则
+- **意大利 Agenzia Entrate 官方页面**：自动抓取意大利标准 VAT，并覆盖 `IT` 国家规则
+- **比利时 Belgium.be 官方页面**：自动抓取比利时标准 VAT，并覆盖 `BE` 国家规则
+- **奥地利 USP 官方页面**：自动抓取奥地利标准 VAT，并覆盖 `AT` 国家规则
+- **PayPal 官方定价页**：自动抓取 `Expanded Checkout` 卡支付费率，并按 `providerKey` 更新支付渠道
+- **Stripe 官方定价页**：自动抓取标准卡支付费率，并更新 `stripe_cards` 渠道
+- 当前 MVP 自动采集只保留语义稳定的支付费率 source，不再默认接入 Wise Quote 场景报价
+
+当前 `SourceRegistry` 更适合视为：
+
+- 代码里 source manifests 的运行态镜像
+- 调度与抓取状态面板
+
+而不是主要的人工维护入口。
+
+后台里保留的原始 JSON 导入入口主要用于：
+
+- 调试
+- 回放
+- 故障兜底
 
 ## 测试
 
@@ -136,6 +169,42 @@ npm start
 ```
 
 推荐使用 Nginx 反向代理，配合 PM2 或 systemd 守护进程。
+
+### 规则采集调度
+
+本项目支持通过 API 或脚本批量运行全部启用的 `SourceRegistry`：
+
+```bash
+npm run rule-production:sync-sources
+npm run rule-production:run-all
+npm run rule-production:probe-all
+npm run rule-production:upgrade-payment-structure
+```
+
+其中：
+
+- `rule-production:run-all` 会真实抓取 source；只有规则内容发生变化时才生成新的 `RuleDraft`
+- `rule-production:probe-all` 会真实抓取和解析 source，但不会写入 `SourceSnapshot` / `RuleDraft`
+- `rule-production:upgrade-payment-structure` 会把当前 active `RuleConfig` 的支付渠道结构升级到最新模板，补齐 `providerKey` 和缺失渠道
+- `run-scheduled` 会额外遵守各 source 的最小采集间隔，不会每次 cron 都全量抓取
+
+也支持受保护的调度 API：
+
+- `GET /api/rule-production/sources/run-scheduled`
+- `POST /api/rule-production/sources/run-scheduled`
+- `POST /api/rule-production/sources/probe-all`
+
+详细接入方式见：
+
+- [docs/rule-production-scheduler.md](/Users/chip/Documents/claude_code_project/kuajing_chenben/docs/rule-production-scheduler.md:1)
+
+运行日志默认会追加到：
+
+- `./logs/rule-production.log`
+
+格式为一行一条 JSON，便于 `tail -f` 或后续脚本分析。
+
+如果部署在 Vercel，仓库已包含 [vercel.json](/Users/chip/Documents/claude_code_project/kuajing_chenben/vercel.json:1) 的 cron 配置。
 
 ## 配置说明
 

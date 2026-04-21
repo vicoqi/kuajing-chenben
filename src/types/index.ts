@@ -3,6 +3,12 @@ export interface Country {
   name: string;
   flag: string;
   vat: number;
+  vatRule?: CountryVatRule;
+}
+
+export interface CountryVatRule {
+  defaultVat: number;
+  categoryRates?: Record<string, number>;
 }
 
 export interface Currency {
@@ -11,12 +17,24 @@ export interface Currency {
   symbol: string;
 }
 
+export interface ProductTaxCategory {
+  id: string;
+  name: string;
+  description?: string;
+  hsPrefixes?: string[];
+}
+
 export interface PaymentMethod {
   id: string;
   name: string;
   rate: number;
   checkoutRate: number;
   importTaxRate: number;
+  providerKey?: string;
+  fixedFeeCurrency?: string;
+  fixedFee?: number;
+  checkoutFixedFee?: number;
+  importTaxFixedFee?: number;
 }
 
 export interface TaxMode {
@@ -49,11 +67,18 @@ export interface PolicyTimeline {
   smallParcelFixedDutyEUR: number;
   customsClearanceFeeArrivalEUR: number;
   customsClearanceFeeIossEUR: number;
+  vatBaseIncludesShipping: boolean;
   vatBaseIncludesCustomsClearanceFee: boolean;
 }
 
 export interface HsDutyRates {
   [prefix: string]: number;
+}
+
+export interface HsDutyRule {
+  effectiveFrom: string;
+  effectiveTo?: string;
+  rates: HsDutyRates;
 }
 
 export interface FallbackRates {
@@ -64,11 +89,13 @@ export interface RulesConfig {
   version: string;
   countries: Country[];
   currencies: Currency[];
+  productTaxCategories?: ProductTaxCategory[];
   paymentMethods: PaymentMethod[];
   taxModes: TaxMode[];
   dutyModes: DutyMode[];
   clearanceProviders: ClearanceProvider[];
   hsDutyRates: HsDutyRates;
+  hsDutyRules?: HsDutyRule[];
   dutyThresholdEUR: number;
   dutyRate: number;
   customsFeeEUR: number;
@@ -76,10 +103,11 @@ export interface RulesConfig {
   fallbackRates: FallbackRates;
 }
 
-export interface CalculateParams {
-  rules: RulesConfig;
+export interface CalculationInput {
   itemValue: number;
   shipping: number;
+  otherFulfillmentFee?: number;
+  productTaxCategoryId?: string;
   currency: string;
   country: string;
   paymentMethod: string;
@@ -89,6 +117,10 @@ export interface CalculateParams {
   hsCode?: string;
   clearanceProvider: string;
   calculationDate: string;
+}
+
+export interface CalculateParams extends CalculationInput {
+  rules: RulesConfig;
   rates: FallbackRates;
 }
 
@@ -100,10 +132,18 @@ export interface BreakdownItem {
   symbol: string;
 }
 
+export interface CalculationWarning {
+  code: string;
+  message: string;
+}
+
 export interface CalculateResult {
   declaredEUR: number;
   itemValueEUR: number;
   shippingEUR: number;
+  otherFulfillmentFee: number;
+  productTaxCategoryId: string;
+  productTaxCategoryName: string | null;
   thresholdBasis: string;
   thresholdBasisValueEUR: number;
   dutyBaseEUR: number;
@@ -130,5 +170,6 @@ export interface CalculateResult {
   clearanceProviderName: string;
   calculationDate: string;
   policy: Partial<PolicyTimeline>;
+  warnings: CalculationWarning[];
   breakdown: BreakdownItem[];
 }
