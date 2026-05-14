@@ -106,7 +106,7 @@ export default function RulesEditorPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <p className="text-apple-secondary">加载中...</p>
+        <p className="text-fresh-secondary">加载中...</p>
       </div>
     );
   }
@@ -127,7 +127,7 @@ export default function RulesEditorPage() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="bg-apple-blue text-white rounded-lg px-5 py-2 text-sm font-medium hover:bg-apple-blue-active transition-colors disabled:opacity-50"
+          className="bg-fresh-accent text-white rounded-lg px-5 py-2 text-sm font-medium hover:bg-fresh-accent-hover transition-colors disabled:opacity-50"
         >
           {saving ? "保存中..." : "保存"}
         </button>
@@ -154,8 +154,8 @@ export default function RulesEditorPage() {
             onClick={() => setActiveTab(tab.key)}
             className={`px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
               activeTab === tab.key
-                ? "bg-apple-blue text-white"
-                : "text-apple-secondary hover:text-apple-text"
+                ? "bg-fresh-accent text-white"
+                : "text-fresh-secondary hover:text-fresh-text"
             }`}
           >
             {tab.label}
@@ -241,8 +241,8 @@ export default function RulesEditorPage() {
  * Sub-editor components
  * ============================================================ */
 
-const inputCls = "bg-apple-bg rounded-lg px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-apple-blue";
-const btnAdd = "text-apple-blue text-sm font-medium hover:underline";
+const inputCls = "bg-fresh-bg rounded-lg px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-fresh-accent";
+const btnAdd = "text-fresh-accent text-sm font-medium hover:underline";
 const btnDel = "text-red-400 text-lg hover:text-red-600 leading-none";
 
 function CountriesEditor({
@@ -310,7 +310,7 @@ function CountriesEditor({
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-apple-secondary border-b">
+            <tr className="text-fresh-secondary border-b">
               <th className="text-left py-2 font-medium">国旗</th>
               <th className="text-left py-2 font-medium">代码</th>
               <th className="text-left py-2 font-medium">名称</th>
@@ -496,7 +496,7 @@ function CurrenciesEditor({
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-apple-secondary border-b">
+            <tr className="text-fresh-secondary border-b">
               <th className="text-left py-2 font-medium">代码</th>
               <th className="text-left py-2 font-medium">名称</th>
               <th className="text-left py-2 font-medium">符号</th>
@@ -618,7 +618,7 @@ function PaymentEditor({
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="text-xs text-apple-secondary">费率 %</label>
+                <label className="text-xs text-fresh-secondary">费率 %</label>
                 <input
                   type="number"
                   step="0.01"
@@ -630,7 +630,7 @@ function PaymentEditor({
                 />
               </div>
               <div>
-                <label className="text-xs text-apple-secondary">
+                <label className="text-xs text-fresh-secondary">
                   结算费率 %
                 </label>
                 <input
@@ -648,7 +648,7 @@ function PaymentEditor({
                 />
               </div>
               <div>
-                <label className="text-xs text-apple-secondary">
+                <label className="text-xs text-fresh-secondary">
                   进口费率 %
                 </label>
                 <input
@@ -720,7 +720,7 @@ function TaxModesEditor({
       <h2 className="text-lg font-semibold mb-4">税务模式</h2>
       <table className="w-full text-sm mb-4">
         <thead>
-          <tr className="text-apple-secondary border-b">
+          <tr className="text-fresh-secondary border-b">
             <th className="text-left py-2 font-medium">ID</th>
             <th className="text-left py-2 font-medium">名称</th>
             <th className="py-2 w-8"></th>
@@ -760,7 +760,7 @@ function TaxModesEditor({
       <h2 className="text-lg font-semibold mb-4">关税模式</h2>
       <table className="w-full text-sm mb-4">
         <thead>
-          <tr className="text-apple-secondary border-b">
+          <tr className="text-fresh-secondary border-b">
             <th className="text-left py-2 font-medium">ID</th>
             <th className="text-left py-2 font-medium">名称</th>
             <th className="py-2 w-8"></th>
@@ -861,7 +861,7 @@ function ClearanceEditor({
             {p.id !== "policy_default" && (
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs text-apple-secondary">
+                  <label className="text-xs text-fresh-secondary">
                     到件费 (EUR)
                   </label>
                   <input
@@ -879,7 +879,7 @@ function ClearanceEditor({
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-apple-secondary">
+                  <label className="text-xs text-fresh-secondary">
                     IOSS费 (EUR)
                   </label>
                   <input
@@ -970,14 +970,14 @@ function HsEditor({
     <div>
       <h2 className="text-lg font-semibold mb-4">HS 编码税率</h2>
       <div className="mb-6">
-        <h3 className="text-sm font-medium text-apple-text mb-3">
+        <h3 className="text-sm font-medium text-fresh-text mb-3">
           版本化 HS 规则
         </h3>
         <div className="space-y-4">
           {hsDutyRules.map((rule, i) => (
             <div key={i} className="border border-gray-100 rounded-xl p-4">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-sm font-medium text-apple-secondary">
+                <span className="text-sm font-medium text-fresh-secondary">
                   版本 {i + 1}
                 </span>
                 <button className={btnDel} onClick={() => removeRuleVersion(i)}>
@@ -986,7 +986,7 @@ function HsEditor({
               </div>
               <div className="grid grid-cols-2 gap-2 mb-3">
                 <div>
-                  <label className="text-xs text-apple-secondary">生效日期</label>
+                  <label className="text-xs text-fresh-secondary">生效日期</label>
                   <input
                     type="date"
                     className={inputCls + " w-full"}
@@ -997,7 +997,7 @@ function HsEditor({
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-apple-secondary">结束日期</label>
+                  <label className="text-xs text-fresh-secondary">结束日期</label>
                   <input
                     type="date"
                     className={inputCls + " w-full"}
@@ -1009,7 +1009,7 @@ function HsEditor({
                 </div>
               </div>
               <div>
-                <label className="text-xs text-apple-secondary">
+                <label className="text-xs text-fresh-secondary">
                   税率映射(JSON)
                 </label>
                 <textarea
@@ -1030,12 +1030,12 @@ function HsEditor({
         </button>
       </div>
 
-      <h3 className="text-sm font-medium text-apple-text mb-3">
+      <h3 className="text-sm font-medium text-fresh-text mb-3">
         旧版 HS 税率回退表
       </h3>
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-apple-secondary border-b">
+          <tr className="text-fresh-secondary border-b">
             <th className="text-left py-2 font-medium">HS 前缀</th>
             <th className="text-left py-2 font-medium">税率 %</th>
             <th className="py-2 w-8"></th>
@@ -1148,7 +1148,7 @@ function PolicyEditor({
         {policyTimeline.map((p, i) => (
           <div key={i} className="border border-gray-100 rounded-xl p-4">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium text-apple-secondary">
+              <span className="text-sm font-medium text-fresh-secondary">
                 阶段 {i + 1}
               </span>
               <button className={btnDel} onClick={() => remove(i)}>
@@ -1159,7 +1159,7 @@ function PolicyEditor({
             {/* Date fields */}
             <div className="grid grid-cols-2 gap-2 mb-3">
               <div>
-                <label className="text-xs text-apple-secondary">生效日期</label>
+                <label className="text-xs text-fresh-secondary">生效日期</label>
                 <input
                   type="date"
                   className={inputCls + " w-full"}
@@ -1170,7 +1170,7 @@ function PolicyEditor({
                 />
               </div>
               <div>
-                <label className="text-xs text-apple-secondary">
+                <label className="text-xs text-fresh-secondary">
                   结束日期
                 </label>
                 <input
@@ -1186,7 +1186,7 @@ function PolicyEditor({
 
             {/* Threshold basis */}
             <div className="mb-3">
-              <label className="text-xs text-apple-secondary">
+              <label className="text-xs text-fresh-secondary">
                 计算基准
               </label>
               <input
@@ -1202,7 +1202,7 @@ function PolicyEditor({
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">
               {numFields.map((f) => (
                 <div key={f.key}>
-                  <label className="text-xs text-apple-secondary">
+                  <label className="text-xs text-fresh-secondary">
                     {f.label}
                   </label>
                   <input

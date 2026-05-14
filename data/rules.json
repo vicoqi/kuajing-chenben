@@ -41,11 +41,11 @@
   "paymentMethods": [
     {
       "id": "credit_card",
-      "name": "全币种信用卡",
+      "name": "PayPal 跨境信用卡",
       "providerKey": "paypal_expanded_checkout_cards",
-      "rate": 0.0289,
-      "checkoutRate": 0.0289,
-      "importTaxRate": 0.0289,
+      "rate": 0.029,
+      "checkoutRate": 0.029,
+      "importTaxRate": 0.029,
       "fixedFeeCurrency": "USD",
       "checkoutFixedFee": 0.29,
       "importTaxFixedFee": 0
@@ -53,11 +53,11 @@
     { "id": "wise", "name": "Wise", "providerKey": "wise", "rate": 0.004, "checkoutRate": 0.004, "importTaxRate": 0.004 },
     {
       "id": "stripe_cards",
-      "name": "Stripe 标准卡支付",
-      "providerKey": "stripe_standard_cards",
-      "rate": 0.029,
-      "checkoutRate": 0.029,
-      "importTaxRate": 0.029,
+      "name": "Stripe 国际卡支付",
+      "providerKey": "stripe_international_cards",
+      "rate": 0.0325,
+      "checkoutRate": 0.0325,
+      "importTaxRate": 0.0325,
       "fixedFeeCurrency": "USD",
       "checkoutFixedFee": 0.3,
       "importTaxFixedFee": 0

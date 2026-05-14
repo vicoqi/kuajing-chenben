@@ -1,12 +1,8 @@
 "use client";
 
 import type { BreakdownItem } from "@/types";
-
-const COLORS = ["#3b82f6", "#60a5fa", "#f59e0b", "#ef4444", "#8b5cf6", "#14b8a6"];
-
-function fmt(n: number): string {
-  return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-}
+import { CHART_COLORS } from "@/lib/chart-colors";
+import { fmt } from "@/lib/format";
 
 interface BreakdownListProps {
   breakdown: BreakdownItem[];
@@ -23,18 +19,16 @@ export default function BreakdownList({ breakdown }: BreakdownListProps) {
               {colored && (
                 <span
                   className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: COLORS[i % COLORS.length] }}
+                  style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }}
                 />
               )}
-              <span className="text-sm text-apple-text">{item.label}</span>
+              <span className="text-sm text-fresh-text">{item.label}</span>
             </div>
             <span
               className={`text-sm font-mono ${
-                colored
-                  ? ""
-                  : "text-apple-text"
+                colored ? "" : "text-fresh-text"
               }`}
-              style={colored ? { color: COLORS[i % COLORS.length] } : undefined}
+              style={colored ? { color: CHART_COLORS[i % CHART_COLORS.length] } : undefined}
             >
               {item.symbol} {fmt(item.amount)}
             </span>

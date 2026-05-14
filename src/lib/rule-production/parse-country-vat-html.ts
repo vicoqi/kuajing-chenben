@@ -122,7 +122,7 @@ function parseVatTableRows(tableHtml: string): CountryVatRateRow[] {
 
   return rows
     .slice(1)
-    .map((cells) => {
+    .map((cells): CountryVatRateRow | null => {
       const rawName = nameIndex >= 0 ? cells[nameIndex] || "" : "";
       const rawCode = codeIndex >= 0 ? cells[codeIndex] || "" : "";
       const code = readCountryCode(rawCode, rawName);
@@ -150,8 +150,8 @@ function parseVatPlainTextBlock(html: string): CountryVatRateRow[] {
   }
 
   const vatSection = text.slice(markerIndex + marker.length);
-  const rows = Array.from(vatSection.matchAll(/\b([A-Z]{2})\s+([A-Za-z][A-Za-z\s-]+?)\s+(\d+(?:[.,]\d+)?)(?=\s)/g))
-    .map((match) => {
+  const rows: CountryVatRateRow[] = Array.from(vatSection.matchAll(/\b([A-Z]{2})\s+([A-Za-z][A-Za-z\s-]+?)\s+(\d+(?:[.,]\d+)?)(?=\s)/g))
+    .map((match): CountryVatRateRow | null => {
       const code = match[1].toUpperCase() === "EL" ? "GR" : match[1].toUpperCase();
       const name = match[2].trim();
       const vat = parseVatRateValue(match[3]);
@@ -160,13 +160,9 @@ function parseVatPlainTextBlock(html: string): CountryVatRateRow[] {
         return null;
       }
 
-      return {
-        code,
-        name,
-        vat,
-      } satisfies CountryVatRateRow;
+      return { code, name, vat };
     })
-    .filter((row): row is CountryVatRateRow => Boolean(row));
+    .filter((row): row is CountryVatRateRow => row !== null);
 
   const uniqueRows = new Map<string, CountryVatRateRow>();
   rows.forEach((row) => {

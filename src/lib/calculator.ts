@@ -121,7 +121,7 @@ function resolveHsDutyRates(
   exactMatched: boolean;
   usedVersionedRules: boolean;
 } {
-  const versionedRules = rules.hsDutyRules || [];
+  const versionedRules: HsDutyRule[] = rules.hsDutyRules || [];
   if (!versionedRules.length) {
     return {
       rates: rules.hsDutyRates || {},
@@ -144,8 +144,9 @@ function resolveHsDutyRates(
   });
 
   if (matched) {
+    const m: HsDutyRule = matched;
     return {
-      rates: matched.rates || {},
+      rates: m.rates || {},
       exactMatched: true,
       usedVersionedRules: true,
     };
@@ -244,6 +245,12 @@ export function calculate(params: CalculateParams): CalculateResult {
       message: `未找到支付渠道 ${paymentMethod} 的费率配置，已回退到默认费率。`,
     });
   }
+  if (paymentConfig && paymentConfig.providerKey === "wise") {
+    warnings.push({
+      code: "wise_rate_is_estimate",
+      message: "Wise 费率为参考估值，实际费用因汇款走廊、金额和支付方式而异，请以 Wise 实际报价为准。",
+    });
+  }
   const paymentRate = asNumber(
     paymentConfig && paymentConfig.rate,
     0.015
@@ -274,7 +281,7 @@ export function calculate(params: CalculateParams): CalculateResult {
   if (!currencyConfig || !rates[currency] || rates[currency] <= 0) {
     warnings.push({
       code: "currency_rate_not_found",
-      message: `未找到币种 ${currency} 的有效汇率，已回退到默认汇率 1。`,
+      message: `未找到币种 ${currency} 的有效汇率，计算结果可能严重偏差，请确认汇率数据。`,
     });
   }
 
@@ -328,6 +335,12 @@ export function calculate(params: CalculateParams): CalculateResult {
     if (isNumber(hsDutyMatch.rate)) {
       dutyRate = hsDutyMatch.rate!;
       dutyRateSource = "hs_code";
+      if (hsDutyMatch.matchedPrefix && hsDutyMatch.hsCode.length > hsDutyMatch.matchedPrefix.length) {
+        warnings.push({
+          code: "hs_code_coarse_match",
+          message: `HS Code ${hsDutyMatch.hsCode} 按 ${hsDutyMatch.matchedPrefix} 位前缀匹配，实际税率可能不同。建议使用更精确的编码。`,
+        });
+      }
     } else {
       dutyRateSource = "policy_fallback_hs_not_found";
       warnings.push({
@@ -348,21 +361,22 @@ export function calculate(params: CalculateParams): CalculateResult {
   const thresholdBasisValueEUR =
     thresholdBasis === "item_plus_shipping" ? declaredEUR : itemValueEUR;
 
+  const isSmallParcel =
+    isNumber(policy.smallParcelFixedDutyEUR) &&
+    isNumber(policy.smallParcelMaxItemValueEUR) &&
+    policy.smallParcelFixedDutyEUR! > 0 &&
+    itemValueEUR <= policy.smallParcelMaxItemValueEUR!;
+
   const dutyAdValoremEUR =
     thresholdBasisValueEUR > dutyThresholdEUR
       ? dutyBaseEUR * dutyRate
       : 0;
-  let dutyFixedEUR = 0;
-
-  if (
-    isNumber(policy.smallParcelFixedDutyEUR) &&
-    isNumber(policy.smallParcelMaxItemValueEUR) &&
-    policy.smallParcelFixedDutyEUR! > 0 &&
-    itemValueEUR <= policy.smallParcelMaxItemValueEUR!
-  ) {
-    dutyFixedEUR = policy.smallParcelFixedDutyEUR!;
-  }
-  const duty = dutyAdValoremEUR + dutyFixedEUR;
+  const dutyFixedEUR = isSmallParcel
+    ? policy.smallParcelFixedDutyEUR!
+    : 0;
+  const duty = isSmallParcel
+    ? dutyFixedEUR
+    : dutyAdValoremEUR;
 
   let customsFeeArrivalEUR = asNumber(
     policy.customsClearanceFeeArrivalEUR,
@@ -376,6 +390,13 @@ export function calculate(params: CalculateParams): CalculateResult {
     warnings.push({
       code: "policy_not_matched",
       message: `未找到 ${calculationDate} 的精确政策区间，已回退到最近可用政策。`,
+    });
+  }
+  const today = todayISODate();
+  if (calculationDate > today && resolvedPolicy.policy.effectiveFrom && resolvedPolicy.policy.effectiveFrom > today) {
+    warnings.push({
+      code: "future_policy_provisional",
+      message: "所选政策尚未生效，计算结果基于预计政策，实际费率可能变动。",
     });
   }
   if (!clearanceConfig) {
@@ -439,17 +460,17 @@ export function calculate(params: CalculateParams): CalculateResult {
   const paymentCostInCurrency = paymentCostEUR * eurRate;
   const otherFulfillmentFeeInCurrency = otherFulfillmentFeeEUR * eurRate;
 
-  const dutyLabel = dutyFixedEUR > 0
-    ? "欧盟关税（比例 + 固定）"
+  const dutyLabel = isSmallParcel
+    ? "欧盟关税（小包裹固定 €" + dutyFixedEUR.toFixed(0) + "）"
     : "欧盟关税 (" + (dutyRate * 100).toFixed(1) + "%)";
+  const vatPct = vatRate * 100;
+  const vatPctStr = vatPct === Math.floor(vatPct)
+    ? vatPct.toFixed(0)
+    : vatPct.toFixed(1);
   const vatLabel =
     taxMode === "ioss"
-      ? "欧盟增值税 IOSS (" +
-        (vatRate * 100).toFixed(0) +
-        "%)"
-      : "欧盟增值税 (" +
-        (vatRate * 100).toFixed(0) +
-        "%)";
+      ? "欧盟增值税 IOSS (" + vatPctStr + "%)"
+      : "欧盟增值税 (" + vatPctStr + "%)";
   const breakdown = [
     {
       label: "商品价值",
@@ -537,6 +558,7 @@ export function calculate(params: CalculateParams): CalculateResult {
     clearanceProviderName: clearanceConfig
       ? clearanceConfig.name
       : "政策默认",
+    isSmallParcelDuty: isSmallParcel,
     calculationDate: calculationDate,
     policy: policy,
     warnings: warnings,

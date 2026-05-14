@@ -168,6 +168,7 @@ export interface CalculateResult {
   dutyMode: string;
   clearanceProvider: string;
   clearanceProviderName: string;
+  isSmallParcelDuty: boolean;
   calculationDate: string;
   policy: Partial<PolicyTimeline>;
   warnings: CalculationWarning[];

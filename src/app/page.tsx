@@ -6,33 +6,24 @@ import type {
   CalculateResult,
   FallbackRates,
   Currency,
+  CalculationInput,
 } from "@/types";
 import { calculate } from "@/lib/calculator";
+import { fmt, formatDateCN, getTaxDutyLabels } from "@/lib/format";
 import InputForm from "@/components/calculator/InputForm";
 import ResultPanel from "@/components/calculator/ResultPanel";
 import FloatingCard from "@/components/calculator/FloatingCard";
 
-function fmt(n: number): string {
-  return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-}
-
-function formatDateLabel(dateStr: string): string {
-  if (!dateStr) return "-";
-  const parts = dateStr.split("-");
-  if (parts.length !== 3) return dateStr;
-  return `${parts[0]}年${parts[1]}月${parts[2]}日`;
-}
-
 export default function Home() {
   const [rules, setRules] = useState<RulesConfig | null>(null);
   const [rates, setRates] = useState<FallbackRates>({ EUR: 1 });
+  const [ratesLoaded, setRatesLoaded] = useState(false);
   const [isLive, setIsLive] = useState(true);
   const [result, setResult] = useState<CalculateResult | null>(null);
   const [activeTab, setActiveTab] = useState<"input" | "result">("input");
   const [inputCurrency, setInputCurrency] = useState("CNY");
   const [copied, setCopied] = useState(false);
 
-  // Fetch rules and rates on mount
   useEffect(() => {
     async function load() {
       try {
@@ -42,7 +33,7 @@ export default function Home() {
           setRules(rulesData.content);
         }
       } catch {
-        // Rules fetch failed, will show loading state
+        // Rules fetch failed
       }
 
       try {
@@ -58,27 +49,14 @@ export default function Home() {
       } catch {
         setIsLive(false);
       }
+      setRatesLoaded(true);
     }
     load();
   }, []);
 
   const handleCalculate = useCallback(
-    (params: {
-      itemValue: number;
-      shipping: number;
-      otherFulfillmentFee: number;
-      productTaxCategoryId?: string;
-      currency: string;
-      country: string;
-      paymentMethod: string;
-      taxMode: string;
-      dutyMode: string;
-      manualDutyRate: string;
-      hsCode: string;
-      clearanceProvider: string;
-      calculationDate: string;
-    }) => {
-      if (!rules) return;
+    (params: CalculationInput) => {
+      if (!rules || !ratesLoaded) return;
       setInputCurrency(params.currency);
       const calcResult = calculate({
         rules,
@@ -99,28 +77,14 @@ export default function Home() {
       });
       setResult(calcResult);
     },
-    [rules, rates]
+    [rules, rates, ratesLoaded]
   );
 
   const handleCopy = useCallback(() => {
     if (!result) return;
-    const taxModeLabel = result.taxMode === "ioss" ? "IOSS" : "到岸";
-    const dutyModeLabel =
-      result.dutyMode === "manual_rate"
-        ? "手动税率"
-        : result.dutyMode === "hs_code"
-        ? "HS编码"
-        : "按政策";
-    const dutyDetail =
-      result.dutyMode === "manual_rate"
-        ? `${(result.dutyRate * 100).toFixed(2)}%`
-        : result.dutyMode === "hs_code"
-        ? result.hsMatchedPrefix
-          ? `HS ${result.hsMatchedPrefix}`
-          : result.hsCode || "未匹配到税率"
-        : "按当前政策规则";
+    const { taxModeLabel, dutyModeLabel, dutyDetail } = getTaxDutyLabels(result);
     const summaryLines = [
-      `政策日期: ${formatDateLabel(result.calculationDate)}`,
+      `政策日期: ${formatDateCN(result.calculationDate)}`,
       `商品税类: ${result.productTaxCategoryName || "标准税率"}`,
       `税务模式: ${taxModeLabel}`,
       `关税模式: ${dutyModeLabel} · ${dutyDetail}`,
@@ -153,58 +117,49 @@ export default function Home() {
   if (!rules) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <p className="text-apple-secondary text-base">加载中...</p>
+        <p className="text-fresh-secondary text-base">加载中...</p>
       </div>
     );
   }
 
   const currencies: Currency[] = rules.currencies || [];
-  const defaultCurrency = inputCurrency;
 
   return (
     <div className="min-h-screen pb-24">
-      {/* Header */}
       <div className="px-5 pt-8 pb-4">
-        <h1 className="text-2xl font-bold text-apple-text">
+        <h1 className="font-serif text-2xl font-bold text-fresh-text">
           跨境卖家履约成本核算
         </h1>
-        <p className="text-sm text-apple-secondary mt-1">
+        <p className="text-sm text-fresh-secondary mt-1">
           按国家、政策与渠道快速试算订单履约总成本
         </p>
       </div>
 
-      {/* Rate warning */}
       {!isLive && (
-        <div className="mx-5 mb-4 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-sm text-amber-700">
+        <div className="mx-5 mb-4 bg-amber-50 border border-amber-200/60 rounded-2xl px-4 py-3 text-sm text-amber-700">
           当前使用离线汇率，数据可能不准确，请参考实际情况判断。
         </div>
       )}
 
-      {/* Tab bar */}
-      <div className="mx-5 mb-4 bg-apple-bg rounded-xl p-1 flex">
+      <div className="segmented-shell mx-5 mb-4 flex">
         <button
           onClick={() => setActiveTab("input")}
-          className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
-            activeTab === "input"
-              ? "bg-white text-apple-text shadow-sm"
-              : "text-apple-secondary"
+          className={`segmented-option flex-1 ${
+            activeTab === "input" ? "segmented-option-active" : ""
           }`}
         >
           填写
         </button>
         <button
           onClick={() => setActiveTab("result")}
-          className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
-            activeTab === "result"
-              ? "bg-white text-apple-text shadow-sm"
-              : "text-apple-secondary"
+          className={`segmented-option flex-1 ${
+            activeTab === "result" ? "segmented-option-active" : ""
           }`}
         >
           结果
         </button>
       </div>
 
-      {/* Content */}
       <div className="px-5">
         {activeTab === "input" ? (
           <>
@@ -222,13 +177,17 @@ export default function Home() {
               result={result}
               rates={rates}
               currencies={currencies}
-              defaultCurrency={defaultCurrency}
+              defaultCurrency={inputCurrency}
             />
             {result && (
               <div className="mt-4 mb-8">
                 <button
                   onClick={handleCopy}
-                  className="w-full bg-apple-bg rounded-2xl px-4 py-3 text-sm font-medium text-apple-text active:scale-[0.98] transition-all"
+                  className={`w-full rounded-2xl px-4 py-3 text-sm font-medium active:scale-[0.98] transition-all ${
+                    copied
+                      ? "surface-card text-fresh-text"
+                      : "primary-cta"
+                  }`}
                 >
                   {copied ? "已复制" : "复制履约明细"}
                 </button>
@@ -236,6 +195,12 @@ export default function Home() {
             )}
           </>
         )}
+      </div>
+
+      <div className="px-5 py-6 text-center">
+        <p className="text-xs text-fresh-secondary leading-relaxed">
+          本工具提供的计算结果仅供参考，实际费用以海关、税务及支付机构官方数据为准。
+        </p>
       </div>
     </div>
   );

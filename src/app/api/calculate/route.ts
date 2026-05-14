@@ -2,9 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calculate } from "@/lib/calculator";
 import { fetchRates } from "@/lib/rates";
+import { rateLimit } from "@/lib/rate-limit";
 import type { RulesConfig } from "@/types";
 
 export async function POST(request: NextRequest) {
+  const ip = request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown";
+  const { allowed } = rateLimit(`calc:${ip}`, 30);
+  if (!allowed) {
+    return NextResponse.json({ error: "请求过于频繁，请稍后再试" }, { status: 429 });
+  }
+
   const body = await request.json();
   const active = await prisma.ruleConfig.findFirst({
     where: { isActive: true },
@@ -20,6 +27,7 @@ export async function POST(request: NextRequest) {
     itemValue: body.itemValue || 0,
     shipping: body.shipping || 0,
     otherFulfillmentFee: body.otherFulfillmentFee || 0,
+    productTaxCategoryId: body.productTaxCategoryId,
     currency: body.currency || "CNY",
     country: body.country || "DE",
     paymentMethod: body.paymentMethod || "credit_card",

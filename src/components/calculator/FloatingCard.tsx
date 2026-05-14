@@ -1,10 +1,7 @@
 "use client";
 
 import type { CalculateResult, FallbackRates } from "@/types";
-
-function fmt(n: number): string {
-  return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-}
+import { fmt } from "@/lib/format";
 
 interface FloatingCardProps {
   result: CalculateResult | null;
@@ -21,14 +18,12 @@ export default function FloatingCard({
 }: FloatingCardProps) {
   if (!result) return null;
 
-  // Convert total to the given currency
   const dstRate = rates[currency] || 1;
   const totalInDisplay =
     currency === result.currency
       ? result.totalInCurrency
       : result.totalEUR * dstRate;
 
-  // Find the symbol for the display currency from the result breakdown
   const symbol =
     currency === result.currency
       ? result.symbol
@@ -37,17 +32,17 @@ export default function FloatingCard({
       : currency;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 bg-white shadow-[0_-2px_20px_rgba(0,0,0,0.08)] px-5 py-4 z-50">
-      <div className="max-w-lg mx-auto flex items-center justify-between">
+    <div className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border-t border-fresh-border px-5 py-4">
+      <div className="mx-auto flex max-w-lg items-center justify-between">
         <div>
-          <div className="text-xs text-apple-secondary">订单履约总成本</div>
-          <div className="text-xl font-bold text-apple-text">
+          <div className="text-xs text-fresh-secondary">订单履约总成本</div>
+          <div className="mt-0.5 text-xl font-bold text-fresh-text">
             {symbol} {fmt(totalInDisplay)}
           </div>
         </div>
         <button
           onClick={onViewDetail}
-          className="bg-apple-blue text-white px-6 py-2.5 rounded-full text-sm font-medium active:bg-apple-blue-active active:scale-95 transition-all"
+          className="primary-cta px-6 py-2.5 text-sm font-medium active:scale-95 active:bg-fresh-accent-hover"
         >
           查看明细
         </button>

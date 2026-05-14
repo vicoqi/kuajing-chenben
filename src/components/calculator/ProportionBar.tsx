@@ -1,8 +1,7 @@
 "use client";
 
 import type { BreakdownItem } from "@/types";
-
-const COLORS = ["#3b82f6", "#60a5fa", "#f59e0b", "#ef4444", "#8b5cf6", "#14b8a6"];
+import { CHART_COLORS } from "@/lib/chart-colors";
 
 interface ProportionBarProps {
   breakdown: BreakdownItem[];
@@ -16,7 +15,7 @@ export default function ProportionBar({ breakdown }: ProportionBarProps) {
 
   return (
     <div>
-      <div className="flex w-full h-6 rounded-xl overflow-hidden">
+      <div className="flex w-full h-5 rounded-lg overflow-hidden">
         {breakdown.map((item, i) => {
           const percent = (item.amountEUR / total) * 100;
           if (percent <= 0) return null;
@@ -26,7 +25,7 @@ export default function ProportionBar({ breakdown }: ProportionBarProps) {
               className="h-full transition-all duration-300"
               style={{
                 width: `${percent}%`,
-                backgroundColor: COLORS[i % COLORS.length],
+                backgroundColor: CHART_COLORS[i % CHART_COLORS.length],
               }}
             />
           );
@@ -39,9 +38,9 @@ export default function ProportionBar({ breakdown }: ProportionBarProps) {
             <div key={i} className="flex items-center gap-1.5 text-xs">
               <span
                 className="w-2.5 h-2.5 rounded-full inline-block"
-                style={{ backgroundColor: COLORS[i % COLORS.length] }}
+                style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }}
               />
-              <span className="text-apple-secondary">
+              <span className="text-fresh-secondary">
                 {item.label} {percent}%
               </span>
             </div>

@@ -157,9 +157,9 @@ export function getRuleProductionSourceManifests(): SourceManifest[] {
     },
     {
       key: "paypal_pricing_html",
-      name: "PayPal Pricing HTML",
+      name: "PayPal Pricing HTML (Cross-border)",
       sourceType: "payment_method_fee_table",
-      sourceUrl: "https://pep.paypal.com/us/business/fees",
+      sourceUrl: "https://pep.paypal.com/cn/business/fees",
       collectorKind: "payment_method_rates",
       fetchMode: "html",
       parserKind: "payment_method_rates_paypal_pricing_html_v1",

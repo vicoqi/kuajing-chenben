@@ -39,19 +39,21 @@ export async function POST(request: NextRequest) {
           createdAt: result.snapshot.createdAt,
           updatedAt: result.snapshot.updatedAt,
         },
-        draft: {
-          id: result.draft.id,
-          version: result.draft.version,
-          status: result.draft.status,
-          validationSummary: result.validation.summary,
-          isPublishable: result.validation.isPublishable,
-          diffSummary: result.draft.diffSummary,
-          createdAt: result.draft.createdAt,
-          updatedAt: result.draft.updatedAt,
-          generatedFromSnapshotIds: result.draft.generatedFromSnapshotIds
-            ? JSON.parse(result.draft.generatedFromSnapshotIds)
-            : [],
-        },
+        draft: result.draft
+          ? {
+              id: result.draft.id,
+              version: result.draft.version,
+              status: result.draft.status,
+              validationSummary: result.validation.summary,
+              isPublishable: result.validation.isPublishable,
+              diffSummary: result.draft.diffSummary,
+              createdAt: result.draft.createdAt,
+              updatedAt: result.draft.updatedAt,
+              generatedFromSnapshotIds: result.draft.generatedFromSnapshotIds
+                ? JSON.parse(result.draft.generatedFromSnapshotIds)
+                : [],
+            }
+          : null,
         baseVersion: result.baseVersion,
         content: result.content,
       },

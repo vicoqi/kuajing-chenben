@@ -64,7 +64,7 @@ export type CreateRuleDraftInput = {
 export type CreateRuleDraftResult = {
   snapshot: SourceSnapshotRecord;
   draft: RuleDraftRecord;
-  content: Record<string, unknown>;
+  content: Record<string, unknown> | import("@/types").RulesConfig;
   validation: RuleValidationResult;
 };
 

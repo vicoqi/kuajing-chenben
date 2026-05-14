@@ -119,18 +119,18 @@ function renderDiffGroup(
 
   return (
     <div>
-      <div className="text-[11px] font-medium text-apple-secondary uppercase tracking-wide">
+      <div className="text-[11px] font-medium text-fresh-secondary uppercase tracking-wide">
         {title}
       </div>
       <div className="mt-1 space-y-1">
         {items.slice(0, 4).map((item) => (
-          <div key={item.key} className="text-xs text-apple-secondary">
-            <span className="text-apple-text">{item.label}</span>: {item.before} -&gt; {item.after}
+          <div key={item.key} className="text-xs text-fresh-secondary">
+            <span className="text-fresh-text">{item.label}</span>: {item.before} -&gt; {item.after}
             {item.details?.length ? ` (${item.details.join("; ")})` : ""}
           </div>
         ))}
         {items.length > 4 && (
-          <div className="text-[11px] text-apple-secondary">还有 {items.length - 4} 项变化</div>
+          <div className="text-[11px] text-fresh-secondary">还有 {items.length - 4} 项变化</div>
         )}
       </div>
     </div>
@@ -427,7 +427,7 @@ export default function RuleProductionPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <p className="text-apple-secondary">加载中...</p>
+        <p className="text-fresh-secondary">加载中...</p>
       </div>
     );
   }
@@ -469,7 +469,7 @@ export default function RuleProductionPage() {
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-semibold">规则生产</h1>
-          <p className="text-sm text-apple-secondary mt-1">
+          <p className="text-sm text-fresh-secondary mt-1">
             查看草稿、当前 active 规则和发布记录，并直接发布 `RuleDraft`。
           </p>
         </div>
@@ -477,13 +477,13 @@ export default function RuleProductionPage() {
           <button
             onClick={handleRunAllSources}
             disabled={runningAllSources}
-            className="bg-apple-blue text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-apple-blue-active transition-colors disabled:opacity-50"
+            className="bg-fresh-accent text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-fresh-accent-hover transition-colors disabled:opacity-50"
           >
             {runningAllSources ? "批量运行中..." : "运行全部已启用 Source"}
           </button>
           <button
             onClick={fetchData}
-            className="bg-white text-apple-text border border-gray-200 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50 transition-colors"
+            className="bg-white text-fresh-text border border-gray-200 rounded-lg px-4 py-2 text-sm font-medium hover:bg-gray-50 transition-colors"
           >
             刷新
           </button>
@@ -507,7 +507,7 @@ export default function RuleProductionPage() {
           <div className="flex items-center justify-between gap-4 mb-4">
             <div>
               <h2 className="text-lg font-semibold">批量运行摘要</h2>
-              <p className="text-sm text-apple-secondary mt-1">
+              <p className="text-sm text-fresh-secondary mt-1">
                 本次共运行 {runAllSummary.total} 个 source，成功 {runAllSummary.successCount} 个，失败{" "}
                 {runAllSummary.failureCount} 个，跳过 {runAllSummary.skippedCount} 个。
               </p>
@@ -520,7 +520,7 @@ export default function RuleProductionPage() {
                 className="rounded-lg border border-gray-100 px-4 py-3 text-sm"
               >
                 <div className="font-medium">{result.key}</div>
-                <div className="mt-1 text-apple-secondary">
+                <div className="mt-1 text-fresh-secondary">
                   {result.status === "success"
                     ? `success | draft=${result.draftVersion} | ${result.validationSummary}`
                     : result.status === "skipped"
@@ -536,9 +536,9 @@ export default function RuleProductionPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
         {stats.map((stat) => (
           <div key={stat.label} className="bg-white rounded-2xl shadow-sm p-5">
-            <p className="text-apple-secondary text-sm mb-1">{stat.label}</p>
+            <p className="text-fresh-secondary text-sm mb-1">{stat.label}</p>
             <p className="text-xl font-semibold">{stat.value}</p>
-            <p className="text-apple-secondary text-xs mt-1">{stat.sub}</p>
+            <p className="text-fresh-secondary text-xs mt-1">{stat.sub}</p>
           </div>
         ))}
       </div>
@@ -546,19 +546,19 @@ export default function RuleProductionPage() {
       <div className="bg-white rounded-2xl shadow-sm p-5 mb-8">
         <div className="mb-4">
           <h2 className="text-lg font-semibold">Source 定义</h2>
-          <p className="text-sm text-apple-secondary mt-1">
+          <p className="text-sm text-fresh-secondary mt-1">
             当前 source 由代码 manifests 定义；数据库里的 `SourceRegistry` 只是运行态镜像。这里主要用于查看状态和手动同步。
           </p>
         </div>
 
         <div className="flex items-center justify-between gap-4">
-          <p className="text-xs text-apple-secondary">
+          <p className="text-xs text-fresh-secondary">
             当前 manifests 已覆盖 ECB、EU VAT、德国/法国/西班牙/荷兰/波兰/意大利/比利时/奥地利官方 VAT、PayPal、Stripe、Wise。手工创建 source 不再是主路径。
           </p>
           <button
             onClick={handleSyncSourceDefinitions}
             disabled={syncingSourceDefinitions}
-            className="bg-apple-blue text-white rounded-lg px-5 py-2 text-sm font-medium hover:bg-apple-blue-active transition-colors disabled:opacity-50"
+            className="bg-fresh-accent text-white rounded-lg px-5 py-2 text-sm font-medium hover:bg-fresh-accent-hover transition-colors disabled:opacity-50"
           >
             {syncingSourceDefinitions ? "同步中..." : "同步 Source 定义"}
           </button>
@@ -567,7 +567,7 @@ export default function RuleProductionPage() {
         <div className="mt-5 overflow-hidden rounded-xl border border-gray-100">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-apple-bg text-apple-secondary">
+              <tr className="bg-fresh-bg text-fresh-secondary">
                 <th className="text-left px-4 py-3 font-medium">Manifest</th>
                 <th className="text-left px-4 py-3 font-medium">采集方式</th>
                 <th className="text-left px-4 py-3 font-medium">配置摘要</th>
@@ -582,13 +582,13 @@ export default function RuleProductionPage() {
                     <td className="px-4 py-3 align-top">
                       <div className="font-mono text-xs">{manifest.key}</div>
                       <div className="mt-1 text-sm">{manifest.name}</div>
-                      <div className="mt-1 text-xs text-apple-secondary">{manifest.sourceUrl}</div>
+                      <div className="mt-1 text-xs text-fresh-secondary">{manifest.sourceUrl}</div>
                     </td>
-                    <td className="px-4 py-3 align-top text-apple-secondary">
+                    <td className="px-4 py-3 align-top text-fresh-secondary">
                       <div>{manifest.fetchMode}</div>
                       <div className="text-xs mt-1">{manifest.parserKind}</div>
                     </td>
-                    <td className="px-4 py-3 align-top text-apple-secondary">
+                    <td className="px-4 py-3 align-top text-fresh-secondary">
                       <div>method: {manifest.configSummary.method}</div>
                       <div className="text-xs mt-1">
                         headers: {manifest.configSummary.hasHeaders ? "yes" : "no"} | body:{" "}
@@ -618,7 +618,7 @@ export default function RuleProductionPage() {
         </div>
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-apple-bg text-apple-secondary">
+            <tr className="bg-fresh-bg text-fresh-secondary">
               <th className="text-left px-5 py-3 font-medium">Key</th>
               <th className="text-left px-5 py-3 font-medium">Collector</th>
               <th className="text-left px-5 py-3 font-medium">最近运行</th>
@@ -634,13 +634,13 @@ export default function RuleProductionPage() {
               >
                 <td className="px-5 py-3 align-top">
                   <div className="font-mono text-xs">{source.key}</div>
-                  <div className="mt-1 text-xs text-apple-secondary">{source.sourceUrl}</div>
+                  <div className="mt-1 text-xs text-fresh-secondary">{source.sourceUrl}</div>
                 </td>
-                <td className="px-5 py-3 align-top text-apple-secondary">
+                <td className="px-5 py-3 align-top text-fresh-secondary">
                   <div>{source.collectorKind}</div>
                   <div className="text-xs mt-1">{source.parserKind}</div>
                 </td>
-                <td className="px-5 py-3 align-top text-apple-secondary">
+                <td className="px-5 py-3 align-top text-fresh-secondary">
                   {source.lastFetchedAt ? formatDateTime(source.lastFetchedAt) : "未运行"}
                 </td>
                 <td className="px-5 py-3 align-top">
@@ -650,7 +650,7 @@ export default function RuleProductionPage() {
                         ? "bg-green-50 text-green-700"
                         : source.lastRunStatus === "failed"
                           ? "bg-red-50 text-red-700"
-                          : "bg-gray-100 text-apple-secondary"
+                          : "bg-gray-100 text-fresh-secondary"
                     }`}
                   >
                     {source.lastRunStatus || "idle"}
@@ -663,7 +663,7 @@ export default function RuleProductionPage() {
                   <button
                     onClick={() => handleRunSource(source)}
                     disabled={!source.isEnabled || runningSourceKey === source.key}
-                    className="text-apple-blue text-sm font-medium hover:underline disabled:opacity-50"
+                    className="text-fresh-accent text-sm font-medium hover:underline disabled:opacity-50"
                   >
                     {runningSourceKey === source.key ? "运行中..." : "手动运行"}
                   </button>
@@ -672,7 +672,7 @@ export default function RuleProductionPage() {
             ))}
             {data.sourceRegistries.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-5 py-8 text-center text-apple-secondary">
+                <td colSpan={5} className="px-5 py-8 text-center text-fresh-secondary">
                   暂无 Source Registry
                 </td>
               </tr>
@@ -684,14 +684,14 @@ export default function RuleProductionPage() {
       <div className="bg-white rounded-2xl shadow-sm p-5 mb-8">
         <div className="mb-4">
           <h2 className="text-lg font-semibold">导入原始 JSON</h2>
-          <p className="text-sm text-apple-secondary mt-1">
+          <p className="text-sm text-fresh-secondary mt-1">
             支持直接导入完整规则 JSON，也支持导入采集结果 payload，并基于当前 active 规则生成草稿。
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div>
-            <label className="block text-sm font-medium text-apple-text mb-1.5">
+            <label className="block text-sm font-medium text-fresh-text mb-1.5">
               Import Mode
             </label>
             <select
@@ -706,7 +706,7 @@ export default function RuleProductionPage() {
                     event.target.value === "collected_payload" ? "vat_policy_job" : prev.sourceKey,
                 }))
               }
-              className="w-full bg-apple-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-apple-blue"
+              className="w-full bg-fresh-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-fresh-accent"
             >
               <option value="manual_raw_json">完整规则 JSON</option>
               <option value="collected_payload">采集结果 payload</option>
@@ -714,7 +714,7 @@ export default function RuleProductionPage() {
           </div>
           {importForm.importMode === "collected_payload" && (
             <div>
-              <label className="block text-sm font-medium text-apple-text mb-1.5">
+              <label className="block text-sm font-medium text-fresh-text mb-1.5">
                 Payload Format
               </label>
               <select
@@ -725,7 +725,7 @@ export default function RuleProductionPage() {
                     importFormat: event.target.value as "full_rules_config_v1" | "rules_patch_v1",
                   }))
                 }
-                className="w-full bg-apple-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-apple-blue"
+                className="w-full bg-fresh-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-fresh-accent"
               >
                 <option value="full_rules_config_v1">full_rules_config_v1</option>
                 <option value="rules_patch_v1">rules_patch_v1</option>
@@ -736,7 +736,7 @@ export default function RuleProductionPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div>
-            <label className="block text-sm font-medium text-apple-text mb-1.5">
+            <label className="block text-sm font-medium text-fresh-text mb-1.5">
               Source Type
             </label>
             <input
@@ -744,12 +744,12 @@ export default function RuleProductionPage() {
               onChange={(event) =>
                 setImportForm((prev) => ({ ...prev, sourceType: event.target.value }))
               }
-              className="w-full bg-apple-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-apple-blue"
+              className="w-full bg-fresh-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-fresh-accent"
               placeholder="rules_import"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-apple-text mb-1.5">
+            <label className="block text-sm font-medium text-fresh-text mb-1.5">
               Source Key
             </label>
             <input
@@ -757,12 +757,12 @@ export default function RuleProductionPage() {
               onChange={(event) =>
                 setImportForm((prev) => ({ ...prev, sourceKey: event.target.value }))
               }
-              className="w-full bg-apple-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-apple-blue"
+              className="w-full bg-fresh-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-fresh-accent"
               placeholder="manual_upload"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-apple-text mb-1.5">
+            <label className="block text-sm font-medium text-fresh-text mb-1.5">
               Source URL
             </label>
             <input
@@ -770,12 +770,12 @@ export default function RuleProductionPage() {
               onChange={(event) =>
                 setImportForm((prev) => ({ ...prev, sourceUrl: event.target.value }))
               }
-              className="w-full bg-apple-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-apple-blue"
+              className="w-full bg-fresh-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-fresh-accent"
               placeholder="https://example.com/source.json"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-apple-text mb-1.5">
+            <label className="block text-sm font-medium text-fresh-text mb-1.5">
               Draft Version
             </label>
             <input
@@ -783,14 +783,14 @@ export default function RuleProductionPage() {
               onChange={(event) =>
                 setImportForm((prev) => ({ ...prev, version: event.target.value }))
               }
-              className="w-full bg-apple-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-apple-blue"
+              className="w-full bg-fresh-bg rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-fresh-accent"
               placeholder="留空则自动生成"
             />
           </div>
         </div>
 
         <div className="mb-4">
-          <label className="block text-sm font-medium text-apple-text mb-1.5">
+          <label className="block text-sm font-medium text-fresh-text mb-1.5">
             {importForm.importMode === "collected_payload" ? "Payload JSON" : "Raw JSON"}
           </label>
           <textarea
@@ -798,13 +798,13 @@ export default function RuleProductionPage() {
             onChange={(event) =>
               setImportForm((prev) => ({ ...prev, rawJson: event.target.value }))
             }
-            className="w-full min-h-[240px] bg-apple-bg rounded-lg px-3 py-3 text-sm font-mono outline-none focus:ring-2 focus:ring-apple-blue"
+            className="w-full min-h-[240px] bg-fresh-bg rounded-lg px-3 py-3 text-sm font-mono outline-none focus:ring-2 focus:ring-fresh-accent"
             spellCheck={false}
           />
         </div>
 
         <div className="flex items-center justify-between gap-4">
-          <p className="text-xs text-apple-secondary">
+          <p className="text-xs text-fresh-secondary">
             {importForm.importMode === "collected_payload"
               ? "该入口主要用于调试/回放采集 payload；rules_patch_v1 会基于当前 active 规则合并 patch。"
               : "该入口主要用于调试/回放完整规则 JSON，不是日常规则生产主路径。"}
@@ -812,7 +812,7 @@ export default function RuleProductionPage() {
           <button
             onClick={handleImportDraft}
             disabled={importing}
-            className="bg-apple-blue text-white rounded-lg px-5 py-2 text-sm font-medium hover:bg-apple-blue-active transition-colors disabled:opacity-50"
+            className="bg-fresh-accent text-white rounded-lg px-5 py-2 text-sm font-medium hover:bg-fresh-accent-hover transition-colors disabled:opacity-50"
           >
             {importing ? "导入中..." : "生成草稿"}
           </button>
@@ -825,7 +825,7 @@ export default function RuleProductionPage() {
         </div>
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-apple-bg text-apple-secondary">
+            <tr className="bg-fresh-bg text-fresh-secondary">
               <th className="text-left px-5 py-3 font-medium">版本</th>
               <th className="text-left px-5 py-3 font-medium">状态</th>
               <th className="text-left px-5 py-3 font-medium">来源快照</th>
@@ -842,13 +842,13 @@ export default function RuleProductionPage() {
                 <td className="px-5 py-3 align-top">
                   <div className="font-mono text-xs">{draft.version}</div>
                   {(draft.validationSummary || draft.diffSummary) && (
-                    <div className="mt-1 text-xs text-apple-secondary">
+                    <div className="mt-1 text-xs text-fresh-secondary">
                       {[draft.validationSummary, draft.diffSummary].filter(Boolean).join(" | ")}
                     </div>
                   )}
-                  <div className="mt-2 rounded-lg bg-apple-bg px-3 py-2">
-                    <div className="text-xs font-medium text-apple-text">差异审阅</div>
-                    <div className="mt-1 text-xs text-apple-secondary">{draft.reviewDiff.summary}</div>
+                  <div className="mt-2 rounded-lg bg-fresh-bg px-3 py-2">
+                    <div className="text-xs font-medium text-fresh-text">差异审阅</div>
+                    <div className="mt-1 text-xs text-fresh-secondary">{draft.reviewDiff.summary}</div>
                     {draft.reviewDiff.hasChanges && (
                       <div className="mt-2 space-y-2">
                         {renderDiffGroup("VAT", draft.reviewDiff.vatChanges)}
@@ -869,10 +869,10 @@ export default function RuleProductionPage() {
                     {draft.status}
                   </span>
                 </td>
-                <td className="px-5 py-3 align-top text-apple-secondary">
+                <td className="px-5 py-3 align-top text-fresh-secondary">
                   {draft.generatedFromSnapshotIds.length || 0} 条
                 </td>
-                <td className="px-5 py-3 align-top text-apple-secondary">
+                <td className="px-5 py-3 align-top text-fresh-secondary">
                   {formatDateTime(draft.createdAt)}
                 </td>
                 <td className="px-5 py-3 align-top">
@@ -880,21 +880,21 @@ export default function RuleProductionPage() {
                     <button
                       onClick={() => handlePublish(draft)}
                       disabled={publishingId === draft.id}
-                      className="text-apple-blue text-sm font-medium hover:underline disabled:opacity-50"
+                      className="text-fresh-accent text-sm font-medium hover:underline disabled:opacity-50"
                     >
                       {publishingId === draft.id ? "发布中..." : "发布为 Active"}
                     </button>
                   ) : draft.status !== "published" ? (
                     <span className="text-amber-700 text-sm">校验失败，不可发布</span>
                   ) : (
-                    <span className="text-apple-secondary text-sm">已发布</span>
+                    <span className="text-fresh-secondary text-sm">已发布</span>
                   )}
                 </td>
               </tr>
             ))}
             {data.drafts.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-5 py-8 text-center text-apple-secondary">
+                <td colSpan={5} className="px-5 py-8 text-center text-fresh-secondary">
                   暂无 RuleDraft
                 </td>
               </tr>
@@ -909,7 +909,7 @@ export default function RuleProductionPage() {
         </div>
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-apple-bg text-apple-secondary">
+            <tr className="bg-fresh-bg text-fresh-secondary">
               <th className="text-left px-5 py-3 font-medium">发布时间</th>
               <th className="text-left px-5 py-3 font-medium">发布版本</th>
               <th className="text-left px-5 py-3 font-medium">草稿版本</th>
@@ -923,20 +923,20 @@ export default function RuleProductionPage() {
                 key={log.id}
                 className="border-t border-gray-50 hover:bg-gray-50/50 transition-colors"
               >
-                <td className="px-5 py-3 text-apple-secondary">
+                <td className="px-5 py-3 text-fresh-secondary">
                   {formatDateTime(log.publishedAt)}
                 </td>
                 <td className="px-5 py-3 font-mono text-xs">{log.publishedVersion}</td>
-                <td className="px-5 py-3 font-mono text-xs text-apple-secondary">
+                <td className="px-5 py-3 font-mono text-xs text-fresh-secondary">
                   {log.draftVersion}
                 </td>
-                <td className="px-5 py-3 text-apple-secondary">{log.operator || "-"}</td>
-                <td className="px-5 py-3 text-apple-secondary">{log.notes || "-"}</td>
+                <td className="px-5 py-3 text-fresh-secondary">{log.operator || "-"}</td>
+                <td className="px-5 py-3 text-fresh-secondary">{log.notes || "-"}</td>
               </tr>
             ))}
             {data.publishLogs.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-5 py-8 text-center text-apple-secondary">
+                <td colSpan={5} className="px-5 py-8 text-center text-fresh-secondary">
                   暂无发布记录
                 </td>
               </tr>

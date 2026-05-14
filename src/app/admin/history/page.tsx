@@ -59,7 +59,7 @@ export default function HistoryPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <p className="text-apple-secondary">加载中...</p>
+        <p className="text-fresh-secondary">加载中...</p>
       </div>
     );
   }
@@ -85,7 +85,7 @@ export default function HistoryPage() {
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-apple-bg text-apple-secondary">
+            <tr className="bg-fresh-bg text-fresh-secondary">
               <th className="text-left px-5 py-3 font-medium">版本</th>
               <th className="text-left px-5 py-3 font-medium">状态</th>
               <th className="text-left px-5 py-3 font-medium">创建时间</th>
@@ -107,12 +107,12 @@ export default function HistoryPage() {
                       当前
                     </span>
                   ) : (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-apple-secondary">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-fresh-secondary">
                       历史
                     </span>
                   )}
                 </td>
-                <td className="px-5 py-3 text-apple-secondary">
+                <td className="px-5 py-3 text-fresh-secondary">
                   {new Date(entry.createdAt).toLocaleString("zh-CN")}
                 </td>
                 <td className="px-5 py-3">
@@ -122,7 +122,7 @@ export default function HistoryPage() {
                         handleRollback(entry.id, entry.version)
                       }
                       disabled={rollingBack === entry.id}
-                      className="text-apple-blue text-sm font-medium hover:underline disabled:opacity-50"
+                      className="text-fresh-accent text-sm font-medium hover:underline disabled:opacity-50"
                     >
                       {rollingBack === entry.id
                         ? "回滚中..."
@@ -136,7 +136,7 @@ export default function HistoryPage() {
               <tr>
                 <td
                   colSpan={4}
-                  className="px-5 py-8 text-center text-apple-secondary"
+                  className="px-5 py-8 text-center text-fresh-secondary"
                 >
                   暂无历史版本
                 </td>

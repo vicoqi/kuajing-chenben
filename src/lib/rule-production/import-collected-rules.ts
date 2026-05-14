@@ -85,7 +85,7 @@ export type CollectedRuleImportInput = {
 export type CollectedRuleImportResult = {
   snapshot: SourceSnapshotRecord;
   draft: RuleDraftRecord | null;
-  content: Record<string, unknown>;
+  content: Record<string, unknown> | import("@/types").RulesConfig;
   validation: RuleValidationResult;
   baseVersion: string | null;
   skipped: boolean;
@@ -178,6 +178,8 @@ export async function importCollectedRules(
   let baseVersion: string | null = null;
   let activeNormalizedContent: Record<string, unknown> | null = null;
   let baseContent: Record<string, unknown> | null = null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const asRecord = (v: unknown): Record<string, unknown> => v as Record<string, unknown>;
 
   if (activeConfig) {
     let parsedActiveContent: unknown;
@@ -192,7 +194,7 @@ export async function importCollectedRules(
     }
 
     baseContent = parsedActiveContent;
-    activeNormalizedContent = normalizeRulesConfig(parsedActiveContent);
+    activeNormalizedContent = asRecord(normalizeRulesConfig(parsedActiveContent));
   }
 
   if (format === "rules_patch_v1") {

@@ -23,7 +23,7 @@ export default function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-apple-bg">
+    <div className="min-h-screen bg-fresh-bg">
       {/* Top nav bar */}
       <nav className="bg-white border-b border-gray-100 sticky top-0 z-50">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
@@ -39,8 +39,8 @@ export default function AdminLayout({
                   href={link.href}
                   className={`text-sm font-medium transition-colors ${
                     isActive
-                      ? "text-apple-blue"
-                      : "text-apple-secondary hover:text-apple-text"
+                      ? "text-fresh-accent"
+                      : "text-fresh-secondary hover:text-fresh-text"
                   }`}
                 >
                   {link.label}
@@ -50,7 +50,7 @@ export default function AdminLayout({
           </div>
           <Link
             href="/"
-            className="text-sm text-apple-secondary hover:text-apple-text transition-colors"
+            className="text-sm text-fresh-secondary hover:text-fresh-text transition-colors"
           >
             返回计算器
           </Link>

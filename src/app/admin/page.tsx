@@ -32,7 +32,7 @@ export default function AdminDashboard() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <p className="text-apple-secondary">加载中...</p>
+        <p className="text-fresh-secondary">加载中...</p>
       </div>
     );
   }
@@ -95,9 +95,9 @@ export default function AdminDashboard() {
             key={stat.label}
             className="bg-white rounded-2xl shadow-sm p-5"
           >
-            <p className="text-apple-secondary text-sm mb-1">{stat.label}</p>
+            <p className="text-fresh-secondary text-sm mb-1">{stat.label}</p>
             <p className="text-xl font-semibold">{stat.value}</p>
-            <p className="text-apple-secondary text-xs mt-1">{stat.sub}</p>
+            <p className="text-fresh-secondary text-xs mt-1">{stat.sub}</p>
           </div>
         ))}
       </div>
@@ -106,19 +106,19 @@ export default function AdminDashboard() {
       <div className="flex gap-4">
         <Link
           href="/admin/rule-production"
-          className="bg-apple-blue text-white rounded-lg px-6 py-2.5 text-sm font-medium hover:bg-apple-blue-active transition-colors"
+          className="bg-fresh-accent text-white rounded-lg px-6 py-2.5 text-sm font-medium hover:bg-fresh-accent-hover transition-colors"
         >
           规则生产
         </Link>
         <Link
           href="/admin/rules"
-          className="bg-white text-apple-text border border-gray-200 rounded-lg px-6 py-2.5 text-sm font-medium hover:bg-gray-50 transition-colors"
+          className="bg-white text-fresh-text border border-gray-200 rounded-lg px-6 py-2.5 text-sm font-medium hover:bg-gray-50 transition-colors"
         >
           编辑规则
         </Link>
         <Link
           href="/admin/history"
-          className="bg-white text-apple-text border border-gray-200 rounded-lg px-6 py-2.5 text-sm font-medium hover:bg-gray-50 transition-colors"
+          className="bg-white text-fresh-text border border-gray-200 rounded-lg px-6 py-2.5 text-sm font-medium hover:bg-gray-50 transition-colors"
         >
           查看历史
         </Link>

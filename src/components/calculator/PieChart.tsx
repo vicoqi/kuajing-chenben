@@ -1,8 +1,7 @@
 "use client";
 
 import type { BreakdownItem } from "@/types";
-
-const COLORS = ["#3b82f6", "#60a5fa", "#f59e0b", "#ef4444", "#8b5cf6", "#14b8a6"];
+import { CHART_COLORS } from "@/lib/chart-colors";
 
 interface PieChartProps {
   breakdown: BreakdownItem[];
@@ -12,7 +11,7 @@ export default function PieChart({ breakdown }: PieChartProps) {
   const total = breakdown.reduce((sum, item) => sum + item.amountEUR, 0);
   if (total === 0) {
     return (
-      <div className="text-center text-apple-secondary py-8 text-sm">
+      <div className="text-center text-fresh-secondary py-8 text-sm">
         暂无数据
       </div>
     );
@@ -25,15 +24,14 @@ export default function PieChart({ breakdown }: PieChartProps) {
     slices.push({
       label: item.label,
       percent,
-      color: COLORS[i % COLORS.length],
+      color: CHART_COLORS[i % CHART_COLORS.length],
     });
   });
 
-  // Build SVG path arcs
   const cx = 100;
   const cy = 100;
   const r = 90;
-  let currentAngle = -Math.PI / 2; // start from top
+  let currentAngle = -Math.PI / 2;
 
   const paths: string[] = [];
   slices.forEach((slice) => {
@@ -58,18 +56,41 @@ export default function PieChart({ breakdown }: PieChartProps) {
     currentAngle = endAngle;
   });
 
+  const leadSlice = slices[0];
+
   return (
     <div>
-      <svg viewBox="0 0 200 200" className="w-full max-w-[200px] mx-auto">
+      <svg viewBox="0 0 200 200" className="mx-auto w-full max-w-[180px]">
         {paths.map((d, i) => (
           <path
             key={i}
             d={d}
-            fill={COLORS[i % COLORS.length]}
+            fill={CHART_COLORS[i % CHART_COLORS.length]}
             stroke="white"
-            strokeWidth="1"
+            strokeWidth="1.5"
           />
         ))}
+        <circle cx="100" cy="100" r="38" fill="white" />
+        {leadSlice && (
+          <>
+            <text
+              x="100"
+              y="94"
+              textAnchor="middle"
+              className="fill-[var(--color-fresh-secondary)] text-[9px]"
+            >
+              最大占比
+            </text>
+            <text
+              x="100"
+              y="111"
+              textAnchor="middle"
+              className="fill-[var(--color-fresh-text)] text-[14px] font-semibold"
+            >
+              {(leadSlice.percent * 100).toFixed(1)}%
+            </text>
+          </>
+        )}
       </svg>
       <div className="mt-4 space-y-2">
         {slices.map((slice, i) => (
@@ -79,9 +100,9 @@ export default function PieChart({ breakdown }: PieChartProps) {
                 className="w-3 h-3 rounded-full inline-block"
                 style={{ backgroundColor: slice.color }}
               />
-              <span className="text-apple-text">{slice.label}</span>
+              <span className="text-fresh-text">{slice.label}</span>
             </div>
-            <span className="text-apple-secondary">
+            <span className="text-fresh-secondary">
               {(slice.percent * 100).toFixed(1)}%
             </span>
           </div>
