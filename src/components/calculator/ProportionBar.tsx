@@ -2,6 +2,7 @@
 
 import type { BreakdownItem } from "@/types";
 import { CHART_COLORS } from "@/lib/chart-colors";
+import { fmtPercent } from "@/lib/format";
 
 interface ProportionBarProps {
   breakdown: BreakdownItem[];
@@ -33,7 +34,7 @@ export default function ProportionBar({ breakdown }: ProportionBarProps) {
       </div>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
         {breakdown.map((item, i) => {
-          const percent = total > 0 ? ((item.amountEUR / total) * 100).toFixed(1) : "0.0";
+          const percent = total > 0 ? fmtPercent(item.amountEUR / total) : "0.0%";
           return (
             <div key={i} className="flex items-center gap-1.5 text-xs">
               <span
@@ -41,7 +42,7 @@ export default function ProportionBar({ breakdown }: ProportionBarProps) {
                 style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }}
               />
               <span className="text-fresh-secondary">
-                {item.label} {percent}%
+                {item.label} {percent}
               </span>
             </div>
           );

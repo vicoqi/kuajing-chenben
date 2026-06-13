@@ -1,0 +1,47 @@
+name: Deploy kuajing-chenben
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install & Build
+        run: |
+          npm ci
+          npx prisma generate
+          npm run build
+
+      - name: Upload Build Artifacts
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DC_HOST }}
+          username: ${{ secrets.DC_USER }}
+          password: ${{ secrets.DC_PASS }}
+          source: ".next/standalone,.next/static,public,prisma,ecosystem.config.cjs,package.json"
+          target: "/root/kuajing-chenben"
+          strip_components: 0
+
+      - name: Deploy on Server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DC_HOST }}
+          username: ${{ secrets.DC_USER }}
+          password: ${{ secrets.DC_PASS }}
+          script: |
+            cd /root/kuajing-chenben
+            npm install --omit=dev
+            npx prisma migrate deploy
+            pm2 restart ecosystem.config.cjs || pm2 start ecosystem.config.cjs
+            pm2 save
+            echo "✅ Deployment completed."

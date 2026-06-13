@@ -9,6 +9,8 @@ import type {
   HsDutyRates,
   HsDutyRule,
   CalculationWarning,
+  Confidence,
+  DutyRange,
 } from "../types";
 
 function isNumber(value: unknown): value is number {
@@ -166,6 +168,65 @@ function resolveHsDutyRates(
     rates: (latestBefore || versionedRules[0] || { rates: {} }).rates || {},
     exactMatched: false,
     usedVersionedRules: true,
+  };
+}
+
+const DUTY_CAP_CEILING = 0.15;
+
+function computeDutyRange(args: {
+  duty: number;
+  dutyBaseEUR: number;
+  policyDutyRate: number;
+  dutyRateSource: string;
+  isSmallParcel: boolean;
+  dutyFixedEUR: number;
+  matchedPrefix: string | null;
+}): DutyRange {
+  const {
+    duty,
+    dutyBaseEUR,
+    policyDutyRate,
+    dutyRateSource,
+    isSmallParcel,
+    dutyFixedEUR,
+    matchedPrefix,
+  } = args;
+
+  if (isSmallParcel) {
+    return { min: dutyFixedEUR, max: dutyFixedEUR, confidence: "high" };
+  }
+  // No duty to pay (below threshold or zero-rated) → certain.
+  if (duty === 0) {
+    return { min: 0, max: 0, confidence: "high" };
+  }
+
+  if (dutyRateSource === "hs_code") {
+    const len = matchedPrefix ? matchedPrefix.length : 6;
+    const band = 0.30 - Math.min(0.2, Math.max(0, len - 6) * 0.05);
+    return {
+      min: Math.max(0, duty * (1 - band)),
+      max: duty * (1 + band),
+      confidence: "medium",
+    };
+  }
+
+  if (dutyRateSource === "manual_rate") {
+    return { min: duty * 0.9, max: duty * 1.1, confidence: "medium" };
+  }
+
+  // policy default (guess) or policy_fallback_* — actual HS classification unknown.
+  const cap = Math.min(policyDutyRate * 2.4, DUTY_CAP_CEILING);
+  const max = dutyBaseEUR * cap;
+  const isFallback =
+    dutyRateSource === "policy_fallback_manual_invalid" ||
+    dutyRateSource === "policy_fallback_hs_not_found";
+  return {
+    min: 0,
+    max,
+    confidence: "low",
+    note: isFallback
+      ? "您提供的 HS/手动税率无效，已回退政策默认估算，偏差可能较大"
+      : `未做 HS 分类，实际关税可能为 0 至 €${max.toFixed(0)}`,
   };
 }
 
@@ -422,35 +483,88 @@ export function calculate(params: CalculateParams): CalculateResult {
   const customsFee =
     taxMode === "ioss" ? customsFeeIossEUR : customsFeeArrivalEUR;
 
-  let vatBaseEUR = itemValueEUR;
-  if (policy.vatBaseIncludesShipping !== false) {
-    vatBaseEUR += shippingEUR;
-  }
-  vatBaseEUR += duty;
-  if (
-    taxMode !== "ioss" &&
-    policy.vatBaseIncludesCustomsClearanceFee !== false
-  ) {
-    vatBaseEUR += customsFee;
-  }
-  const vat = vatBaseEUR * vatRate;
-
-  const checkoutBaseEUR =
-    declaredEUR + (taxMode === "ioss" ? vat : 0);
-  const importBaseEUR =
-    duty + customsFee + (taxMode === "arrival" ? vat : 0);
+  // Fixed fees are duty-independent — compute once before the closures.
   const checkoutFixedFeeEUR = checkoutFixedFee / fixedFeeCurrencyRate;
   const importTaxFixedFeeEUR = importTaxFixedFee / fixedFeeCurrencyRate;
-  const paymentCostEUR =
-    checkoutBaseEUR * checkoutRate +
-    importBaseEUR * importTaxRate +
-    checkoutFixedFeeEUR +
-    importTaxFixedFeeEUR;
+
+  // Parameterized VAT & payment: duty feeds both, so ranges must cascade through.
+  const vatForDuty = (d: number) => {
+    let base = itemValueEUR;
+    if (policy.vatBaseIncludesShipping !== false) base += shippingEUR;
+    base += d;
+    if (
+      taxMode !== "ioss" &&
+      policy.vatBaseIncludesCustomsClearanceFee !== false
+    ) {
+      base += customsFee;
+    }
+    return base * vatRate;
+  };
+  const paymentForDuty = (d: number) => {
+    const v = vatForDuty(d);
+    const checkoutBase = declaredEUR + (taxMode === "ioss" ? v : 0);
+    const importBase = d + customsFee + (taxMode === "arrival" ? v : 0);
+    return (
+      checkoutBase * checkoutRate +
+      importBase * importTaxRate +
+      checkoutFixedFeeEUR +
+      importTaxFixedFeeEUR
+    );
+  };
+
+  const dutyRange = computeDutyRange({
+    duty,
+    dutyBaseEUR,
+    policyDutyRate,
+    dutyRateSource,
+    isSmallParcel,
+    dutyFixedEUR,
+    matchedPrefix: hsDutyMatch.matchedPrefix,
+  });
+
+  const vat = vatForDuty(duty);
+  const vatMin = vatForDuty(dutyRange.min);
+  const vatMax = vatForDuty(dutyRange.max);
+  const paymentCostEUR = paymentForDuty(duty);
+  const paymentMin = paymentForDuty(dutyRange.min);
+  const paymentMax = paymentForDuty(dutyRange.max);
 
   const totalEUR =
     declaredEUR + duty + customsFee + vat + paymentCostEUR + otherFulfillmentFeeEUR;
+  const totalEURMin =
+    declaredEUR + dutyRange.min + customsFee + vatMin + paymentMin + otherFulfillmentFeeEUR;
+  const totalEURMax =
+    declaredEUR + dutyRange.max + customsFee + vatMax + paymentMax + otherFulfillmentFeeEUR;
 
   const totalInCurrency = totalEUR * eurRate;
+  const vatBaseEUR = vatRate > 0 ? vat / vatRate : 0;
+
+  const hasWarning = (code: string) =>
+    warnings.some((w) => w.code === code);
+
+  const currencyRateMissing = hasWarning("currency_rate_not_found");
+
+  // Per-row confidence. VAT rides duty's uncertainty (its range cascades from duty);
+  // payment is deterministic unless it's a Wise estimate or the rate is missing.
+  const vatConfidence: Confidence = hasWarning("country_not_found")
+    ? "low"
+    : hasWarning("vat_category_rate_not_found")
+    ? "medium"
+    : dutyRange.confidence;
+  const paymentConfidence: Confidence =
+    hasWarning("wise_rate_is_estimate") || currencyRateMissing
+      ? "medium"
+      : "high";
+
+  const overallConfidence: Confidence = currencyRateMissing
+    ? "low"
+    : [dutyRange.confidence, vatConfidence, paymentConfidence].includes("low")
+    ? "low"
+    : [dutyRange.confidence, vatConfidence, paymentConfidence].includes(
+        "medium"
+      )
+    ? "medium"
+    : "high";
 
   const itemInCurrency = itemValue;
   const shippingInCurrency = shipping;
@@ -475,51 +589,73 @@ export function calculate(params: CalculateParams): CalculateResult {
     {
       label: "商品价值",
       amountEUR: itemValueEUR,
+      amountEURMin: itemValueEUR,
+      amountEURMax: itemValueEUR,
       amount: itemInCurrency,
       currency: currency,
       symbol: symbol,
+      confidence: "high" as Confidence,
     },
     {
       label: "物流成本",
       amountEUR: shippingEUR,
+      amountEURMin: shippingEUR,
+      amountEURMax: shippingEUR,
       amount: shippingInCurrency,
       currency: currency,
       symbol: symbol,
+      confidence: "high" as Confidence,
     },
     {
       label: dutyLabel,
       amountEUR: duty,
+      amountEURMin: dutyRange.min,
+      amountEURMax: dutyRange.max,
       amount: dutyInCurrency,
       currency: currency,
       symbol: symbol,
+      confidence: dutyRange.confidence,
+      rangeNote: dutyRange.note,
     },
     {
       label: vatLabel,
       amountEUR: vat,
+      amountEURMin: vatMin,
+      amountEURMax: vatMax,
       amount: vatInCurrency,
       currency: currency,
       symbol: symbol,
+      confidence: vatConfidence,
     },
     {
       label: "清关费",
       amountEUR: customsFee,
+      amountEURMin: customsFee,
+      amountEURMax: customsFee,
       amount: customsFeeInCurrency,
       currency: currency,
       symbol: symbol,
+      confidence: "high" as Confidence,
     },
     {
       label: "支付与汇损",
       amountEUR: paymentCostEUR,
+      amountEURMin: paymentMin,
+      amountEURMax: paymentMax,
       amount: paymentCostInCurrency,
       currency: currency,
       symbol: symbol,
+      confidence: paymentConfidence,
     },
     {
       label: "其他履约费用",
       amountEUR: otherFulfillmentFeeEUR,
+      amountEURMin: otherFulfillmentFeeEUR,
+      amountEURMax: otherFulfillmentFeeEUR,
       amount: otherFulfillmentFeeInCurrency,
       currency: currency,
       symbol: symbol,
+      confidence: "high" as Confidence,
     },
   ];
 
@@ -563,5 +699,9 @@ export function calculate(params: CalculateParams): CalculateResult {
     policy: policy,
     warnings: warnings,
     breakdown: breakdown,
+    overallConfidence: overallConfidence,
+    dutyRange: dutyRange,
+    totalEURMin: totalEURMin,
+    totalEURMax: totalEURMax,
   };
 }

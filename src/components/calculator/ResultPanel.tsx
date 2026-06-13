@@ -6,7 +6,7 @@ import type {
   FallbackRates,
   Currency,
 } from "@/types";
-import { fmt, formatDateCN, getTaxDutyLabels } from "@/lib/format";
+import { fmt, formatDateCN, getTaxDutyLabels, findSymbol, CONFIDENCE_META } from "@/lib/format";
 import PieChart from "./PieChart";
 import ProportionBar from "./ProportionBar";
 import BreakdownList from "./BreakdownList";
@@ -33,37 +33,34 @@ export default function ResultPanel({
   const convertedBreakdown = useMemo(() => {
     if (!result) return [];
     const dstRate = rates[displayCurrency] || 1;
-    const dstConfig = currencies.find((c) => c.code === displayCurrency);
-    const symbol = dstConfig ? dstConfig.symbol : displayCurrency;
+    const symbol = findSymbol(currencies, displayCurrency);
 
     if (displayCurrency === result.currency) {
       return result.breakdown;
     }
 
-    return result.breakdown.map((item) => {
-      const eurAmount = item.amountEUR;
-      const converted = eurAmount * dstRate;
-      return {
-        ...item,
-        amount: converted,
-        currency: displayCurrency,
-        symbol,
-      };
-    });
+    return result.breakdown.map((item) => ({
+      ...item,
+      amount: item.amountEUR * dstRate,
+      amountEURMin: item.amountEURMin * dstRate,
+      amountEURMax: item.amountEURMax * dstRate,
+      currency: displayCurrency,
+      symbol,
+    }));
   }, [result, displayCurrency, rates, currencies]);
 
-  const totalDisplay = useMemo(() => {
-    if (!result) return 0;
-    if (displayCurrency === result.currency) {
-      return result.totalInCurrency;
-    }
-    const dstRate = rates[displayCurrency] || 1;
-    return result.totalEUR * dstRate;
-  }, [result, displayCurrency, rates]);
+  const dstRate = rates[displayCurrency] || 1;
+  const sameCurrency = result ? displayCurrency === result.currency : true;
+  const totalDisplay = !result
+    ? 0
+    : sameCurrency
+    ? result.totalInCurrency
+    : result.totalEUR * dstRate;
+  const totalMinDisplay = !result ? 0 : result.totalEURMin * dstRate;
+  const totalMaxDisplay = !result ? 0 : result.totalEURMax * dstRate;
 
   const displaySymbol = useMemo(() => {
-    const cfg = currencies.find((c) => c.code === displayCurrency);
-    return cfg ? cfg.symbol : displayCurrency;
+    return findSymbol(currencies, displayCurrency);
   }, [displayCurrency, currencies]);
 
   if (!result) {
@@ -75,6 +72,10 @@ export default function ResultPanel({
   }
 
   const totalEUR = result.totalEUR;
+  const showRange =
+    result.overallConfidence !== "high" &&
+    result.warnings.every((w) => w.code !== "currency_rate_not_found");
+  const conf = CONFIDENCE_META[result.overallConfidence];
   const { taxModeLabel, dutyModeLabel, dutyDetail } = getTaxDutyLabels(result);
 
   return (
@@ -98,7 +99,9 @@ export default function ResultPanel({
 
       <div className="surface-card p-5">
         <div className="flex items-center justify-between mb-1">
-          <span className="text-sm text-fresh-secondary">订单履约总成本</span>
+          <span className="text-sm text-fresh-secondary">
+            订单履约总成本{showRange ? "（预估区间）" : ""}
+          </span>
           <select
             value={displayCurrency}
             onChange={(e) => setDisplayCurrency(e.target.value)}
@@ -112,18 +115,32 @@ export default function ResultPanel({
           </select>
         </div>
         <div className="font-serif text-3xl font-bold text-fresh-text">
-          {displaySymbol} {fmt(totalDisplay)}
+          {showRange ? (
+            <>
+              {displaySymbol} {fmt(totalMinDisplay)}
+              <span className="text-fresh-secondary"> ~ </span>
+              {fmt(totalMaxDisplay)}
+            </>
+          ) : (
+            <>
+              {displaySymbol} {fmt(totalDisplay)}
+            </>
+          )}
         </div>
-        <div className="mt-1 text-xs text-fresh-secondary">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fresh-secondary">
+          {showRange && (
+            <span className="pill-chip border-fresh-border">
+              <span className={conf.color}>{conf.icon}</span> 置信度{conf.label} · 估算值 {fmt(totalDisplay)}
+            </span>
+          )}
           {displayCurrency !== "EUR" && (
-            <span>EUR {fmt(totalEUR)} &middot; </span>
+            <span>EUR {fmt(totalEUR)} &middot;</span>
           )}
           <span>
             {taxModeLabel}模式 &middot; {dutyModeLabel}
           </span>
           {displayCurrency !== result.currency && result.currency !== "EUR" && (
             <span>
-              {" "}
               &middot; 原币 {result.symbol} {fmt(result.totalInCurrency)}
             </span>
           )}

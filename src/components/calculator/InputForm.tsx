@@ -2,7 +2,8 @@
 
 import { useState, useCallback, useEffect } from "react";
 import type { RulesConfig, CalculationInput, ProductTaxCategory } from "@/types";
-import { formatDateCN } from "@/lib/format";
+import { formatDateCN, findSymbol } from "@/lib/format";
+import { PRESETS } from "@/lib/presets";
 
 interface InputFormProps {
   rules: RulesConfig;
@@ -82,6 +83,27 @@ export default function InputForm({ rules, onCalculate }: InputFormProps) {
     return () => clearTimeout(timer);
   }, [doCalculate, currency, country, paymentMethod]);
 
+  const applyPreset = useCallback((overrides: Partial<CalculationInput>) => {
+    if (overrides.itemValue !== undefined) setItemValue(String(overrides.itemValue));
+    if (overrides.shipping !== undefined) setShipping(String(overrides.shipping));
+    if (overrides.otherFulfillmentFee !== undefined)
+      setOtherFulfillmentFee(String(overrides.otherFulfillmentFee));
+    if (overrides.productTaxCategoryId !== undefined)
+      setProductTaxCategoryId(overrides.productTaxCategoryId);
+    if (overrides.currency) setCurrency(overrides.currency);
+    if (overrides.country) setCountry(overrides.country);
+    if (overrides.paymentMethod) setPaymentMethod(overrides.paymentMethod);
+    if (overrides.taxMode) setTaxMode(overrides.taxMode);
+    if (overrides.dutyMode) setDutyMode(overrides.dutyMode);
+    if (overrides.manualDutyRate !== undefined)
+      setManualDutyRate(String(overrides.manualDutyRate));
+    if (overrides.hsCode) setHsCode(overrides.hsCode);
+    if (overrides.clearanceProvider) setClearanceProvider(overrides.clearanceProvider);
+    setHasTouchedAmount(true);
+  }, []);
+
+  const [activePreset, setActivePreset] = useState<string>("");
+
   const currencies = rules.currencies || [];
   const countries = rules.countries || [];
   const productTaxCategories: ProductTaxCategory[] =
@@ -96,11 +118,32 @@ export default function InputForm({ rules, onCalculate }: InputFormProps) {
     a.effectiveFrom.localeCompare(b.effectiveFrom)
   );
 
-  const selectedCurrencySymbol =
-    currencies.find((c) => c.code === currency)?.symbol || "";
+  const selectedCurrencySymbol = findSymbol(currencies, currency);
 
   return (
     <div className="space-y-4">
+      <div className="bg-white rounded-2xl shadow-sm p-4">
+        <p className="text-xs text-fresh-secondary mb-2">快速场景预设</p>
+        <div className="flex flex-wrap gap-2">
+          {PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              onClick={() => {
+                applyPreset(preset.overrides);
+                setActivePreset(preset.id);
+              }}
+              className={`pill-chip transition-colors ${
+                activePreset === preset.id
+                  ? "border-fresh-accent text-fresh-accent bg-fresh-cream"
+                  : "text-fresh-text"
+              }`}
+            >
+              <span className="mr-1">{preset.icon}</span>
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="bg-white rounded-2xl shadow-sm p-5 space-y-4">
         <div>
           <label className="text-sm font-medium text-fresh-text mb-1.5 block">

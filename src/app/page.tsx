@@ -13,6 +13,7 @@ import { fmt, formatDateCN, getTaxDutyLabels } from "@/lib/format";
 import InputForm from "@/components/calculator/InputForm";
 import ResultPanel from "@/components/calculator/ResultPanel";
 import FloatingCard from "@/components/calculator/FloatingCard";
+import ProfitPanel from "@/components/calculator/ProfitPanel";
 
 export default function Home() {
   const [rules, setRules] = useState<RulesConfig | null>(null);
@@ -20,8 +21,9 @@ export default function Home() {
   const [ratesLoaded, setRatesLoaded] = useState(false);
   const [isLive, setIsLive] = useState(true);
   const [result, setResult] = useState<CalculateResult | null>(null);
-  const [activeTab, setActiveTab] = useState<"input" | "result">("input");
+  const [activeTab, setActiveTab] = useState<"input" | "result" | "profit">("input");
   const [inputCurrency, setInputCurrency] = useState("CNY");
+  const [baseInput, setBaseInput] = useState<CalculationInput | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -58,23 +60,8 @@ export default function Home() {
     (params: CalculationInput) => {
       if (!rules || !ratesLoaded) return;
       setInputCurrency(params.currency);
-      const calcResult = calculate({
-        rules,
-        itemValue: params.itemValue,
-        shipping: params.shipping,
-        otherFulfillmentFee: params.otherFulfillmentFee,
-        productTaxCategoryId: params.productTaxCategoryId,
-        currency: params.currency,
-        country: params.country,
-        paymentMethod: params.paymentMethod,
-        taxMode: params.taxMode,
-        dutyMode: params.dutyMode,
-        manualDutyRate: params.manualDutyRate,
-        hsCode: params.hsCode,
-        clearanceProvider: params.clearanceProvider,
-        calculationDate: params.calculationDate,
-        rates,
-      });
+      setBaseInput(params);
+      const calcResult = calculate({ ...params, rules, rates });
       setResult(calcResult);
     },
     [rules, rates, ratesLoaded]
@@ -158,43 +145,66 @@ export default function Home() {
         >
           结果
         </button>
+        <button
+          onClick={() => setActiveTab("profit")}
+          className={`segmented-option flex-1 ${
+            activeTab === "profit" ? "segmented-option-active" : ""
+          }`}
+        >
+          利润
+        </button>
       </div>
 
       <div className="px-5">
-        {activeTab === "input" ? (
-          <>
-            <InputForm rules={rules} onCalculate={handleCalculate} />
-            <FloatingCard
-              result={result}
-              rates={rates}
-              currency={inputCurrency}
-              onViewDetail={handleViewDetail}
-            />
-          </>
-        ) : (
-          <>
-            <ResultPanel
-              result={result}
-              rates={rates}
-              currencies={currencies}
-              defaultCurrency={inputCurrency}
-            />
-            {result && (
-              <div className="mt-4 mb-8">
-                <button
-                  onClick={handleCopy}
-                  className={`w-full rounded-2xl px-4 py-3 text-sm font-medium active:scale-[0.98] transition-all ${
-                    copied
-                      ? "surface-card text-fresh-text"
-                      : "primary-cta"
-                  }`}
-                >
-                  {copied ? "已复制" : "复制履约明细"}
-                </button>
-              </div>
-            )}
-          </>
-        )}
+        <div style={{ display: activeTab === "input" ? "block" : "none" }}>
+          <InputForm rules={rules} onCalculate={handleCalculate} />
+          <FloatingCard
+            result={result}
+            rates={rates}
+            currency={inputCurrency}
+            currencies={currencies}
+            onViewDetail={handleViewDetail}
+          />
+        </div>
+        <div style={{ display: activeTab === "result" ? "block" : "none" }}>
+          <ResultPanel
+            result={result}
+            rates={rates}
+            currencies={currencies}
+            defaultCurrency={inputCurrency}
+          />
+          {result && (
+            <div className="mt-4 mb-8">
+              <button
+                onClick={handleCopy}
+                className={`w-full rounded-2xl px-4 py-3 text-sm font-medium active:scale-[0.98] transition-all ${
+                  copied
+                    ? "surface-card text-fresh-text"
+                    : "primary-cta"
+                }`}
+              >
+                {copied ? "已复制" : "复制履约明细"}
+              </button>
+            </div>
+          )}
+        </div>
+        <div style={{ display: activeTab === "profit" ? "block" : "none" }}>
+          <ProfitPanel
+            result={result}
+            rules={rules}
+            rates={rates}
+            currencies={currencies}
+            defaultCurrency={inputCurrency}
+            baseInput={baseInput}
+          />
+          <FloatingCard
+            result={result}
+            rates={rates}
+            currency={inputCurrency}
+            currencies={currencies}
+            onViewDetail={handleViewDetail}
+          />
+        </div>
       </div>
 
       <div className="px-5 py-6 text-center">

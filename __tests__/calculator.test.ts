@@ -410,4 +410,142 @@ describe("calculator", () => {
       "vat_category_rate_not_found"
     );
   });
+
+  // --- Confidence + cost range ---
+
+  it("marks policy-default duty above threshold as low confidence with a range", () => {
+    const result = calculate({
+      rules,
+      itemValue: 200,
+      shipping: 20,
+      currency: "EUR",
+      country: "DE",
+      paymentMethod: "credit_card",
+      taxMode: "arrival",
+      dutyMode: "policy",
+      clearanceProvider: "policy_default",
+      calculationDate: "2026-03-01",
+      rates,
+    });
+
+    expect(result.dutyRange.confidence).toBe("low");
+    expect(result.dutyRange.min).toBe(0);
+    expect(result.dutyRange.max).toBeGreaterThan(result.duty);
+    expect(result.overallConfidence).toBe("low");
+    expect(result.totalEURMin).toBeLessThan(result.totalEUR);
+    expect(result.totalEURMax).toBeGreaterThan(result.totalEUR);
+  });
+
+  it("rates duty high confidence when below threshold (no guess)", () => {
+    const result = calculate({
+      rules,
+      itemValue: 50,
+      shipping: 10,
+      currency: "EUR",
+      country: "DE",
+      paymentMethod: "credit_card",
+      taxMode: "arrival",
+      dutyMode: "policy",
+      clearanceProvider: "policy_default",
+      calculationDate: "2026-03-01",
+      rates,
+    });
+
+    expect(result.dutyRange.confidence).toBe("high");
+    expect(result.dutyRange.min).toBe(0);
+    expect(result.dutyRange.max).toBe(0);
+    expect(result.overallConfidence).toBe("high");
+  });
+
+  it("rates HS-code-matched duty as medium with a prefix-length-scaled band", () => {
+    const result = calculate({
+      rules,
+      itemValue: 200,
+      shipping: 20,
+      currency: "EUR",
+      country: "DE",
+      paymentMethod: "credit_card",
+      taxMode: "arrival",
+      dutyMode: "hs_code",
+      hsCode: "420200",
+      clearanceProvider: "policy_default",
+      calculationDate: "2026-03-01",
+      rates,
+    });
+
+    expect(result.dutyRange.confidence).toBe("medium");
+    expect(result.dutyRange.min).toBeLessThan(result.duty);
+    expect(result.dutyRange.max).toBeGreaterThan(result.duty);
+  });
+
+  it("keeps the cascade correct: point estimate sits inside the range", () => {
+    // The policy-duty range [0, base*cap] is intentionally asymmetric (the 5%
+    // guess skews low within the 0–12% plausible band), so the point estimate is
+    // NOT the range midpoint. What must hold: total point ∈ [totalMin, totalMax]
+    // and VAT/payment rows track duty at both extremes.
+    const result = calculate({
+      rules,
+      itemValue: 200,
+      shipping: 20,
+      currency: "EUR",
+      country: "DE",
+      paymentMethod: "credit_card",
+      taxMode: "arrival",
+      dutyMode: "policy",
+      clearanceProvider: "policy_default",
+      calculationDate: "2026-03-01",
+      rates,
+    });
+
+    expect(result.totalEURMin).toBeLessThanOrEqual(result.totalEUR);
+    expect(result.totalEUR).toBeLessThanOrEqual(result.totalEURMax);
+  });
+
+  it("propagates duty range through VAT and payment rows", () => {
+    const result = calculate({
+      rules,
+      itemValue: 200,
+      shipping: 20,
+      currency: "EUR",
+      country: "DE",
+      paymentMethod: "credit_card",
+      taxMode: "arrival",
+      dutyMode: "policy",
+      clearanceProvider: "policy_default",
+      calculationDate: "2026-03-01",
+      rates,
+    });
+
+    const dutyRow = result.breakdown.find((item) =>
+      item.label.startsWith("欧盟关税")
+    );
+    const vatRow = result.breakdown.find((item) =>
+      item.label.startsWith("欧盟增值税")
+    );
+
+    expect(dutyRow?.amountEURMin).toBe(0);
+    expect(vatRow?.amountEURMin).toBeLessThan(vatRow?.amountEUR ?? Infinity);
+    expect(vatRow?.amountEURMax).toBeGreaterThan(vatRow?.amountEUR ?? -Infinity);
+  });
+
+  it("forces low confidence and exposes range when currency rate is missing", () => {
+    const result = calculate({
+      rules,
+      itemValue: 100,
+      shipping: 10,
+      currency: "XXX",
+      country: "DE",
+      paymentMethod: "credit_card",
+      taxMode: "arrival",
+      dutyMode: "policy",
+      clearanceProvider: "policy_default",
+      calculationDate: "2026-03-01",
+      rates,
+    });
+
+    expect(result.warnings.map((w) => w.code)).toContain(
+      "currency_rate_not_found"
+    );
+    expect(result.overallConfidence).toBe("low");
+  });
 });

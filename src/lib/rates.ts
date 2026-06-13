@@ -5,15 +5,18 @@ export interface RatesResult {
   isLive: boolean;
 }
 
-const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour for success
+const FAILED_CACHE_TTL_MS = 5 * 60 * 1000; // 5 min for failures
 
 let cache: FallbackRates | null = null;
 let isLiveFlag = false;
 let cacheTimestamp = 0;
+let cacheIsFailed = false;
 
 export async function fetchRates(fallbackRates: FallbackRates): Promise<RatesResult> {
   const now = Date.now();
-  if (cache && (now - cacheTimestamp) < CACHE_TTL_MS) {
+  const ttl = cacheIsFailed ? FAILED_CACHE_TTL_MS : CACHE_TTL_MS;
+  if (cache && (now - cacheTimestamp) < ttl) {
     return { rates: cache, isLive: isLiveFlag };
   }
 
@@ -27,12 +30,14 @@ export async function fetchRates(fallbackRates: FallbackRates): Promise<RatesRes
     if (data.result !== "success") throw new Error(`API error: ${data.result}`);
     cache = data.conversion_rates;
     isLiveFlag = true;
+    cacheIsFailed = false;
     cacheTimestamp = Date.now();
     return { rates: cache!, isLive: true };
   } catch {
     console.warn("汇率 API 请求失败，使用 fallback 汇率");
     cache = fallbackRates;
     isLiveFlag = false;
+    cacheIsFailed = true;
     cacheTimestamp = Date.now();
     return { rates: cache, isLive: false };
   }
@@ -48,5 +53,6 @@ export function convert(amount: number, from: string, to: string, rates: Fallbac
 export function clearCache(): void {
   cache = null;
   isLiveFlag = false;
+  cacheIsFailed = false;
   cacheTimestamp = 0;
 }

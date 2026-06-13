@@ -2,6 +2,7 @@
 
 import type { BreakdownItem } from "@/types";
 import { CHART_COLORS } from "@/lib/chart-colors";
+import { fmtPercent } from "@/lib/format";
 
 interface PieChartProps {
   breakdown: BreakdownItem[];
@@ -87,7 +88,7 @@ export default function PieChart({ breakdown }: PieChartProps) {
               textAnchor="middle"
               className="fill-[var(--color-fresh-text)] text-[14px] font-semibold"
             >
-              {(leadSlice.percent * 100).toFixed(1)}%
+              {fmtPercent(leadSlice.percent)}
             </text>
           </>
         )}
@@ -103,7 +104,7 @@ export default function PieChart({ breakdown }: PieChartProps) {
               <span className="text-fresh-text">{slice.label}</span>
             </div>
             <span className="text-fresh-secondary">
-              {(slice.percent * 100).toFixed(1)}%
+              {fmtPercent(slice.percent)}
             </span>
           </div>
         ))}

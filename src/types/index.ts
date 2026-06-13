@@ -124,12 +124,25 @@ export interface CalculateParams extends CalculationInput {
   rates: FallbackRates;
 }
 
+export type Confidence = "high" | "medium" | "low";
+
+export interface DutyRange {
+  min: number;
+  max: number;
+  confidence: Confidence;
+  note?: string;
+}
+
 export interface BreakdownItem {
   label: string;
   amountEUR: number;
   amount: number;
   currency: string;
   symbol: string;
+  confidence: Confidence;
+  amountEURMin: number;
+  amountEURMax: number;
+  rangeNote?: string;
 }
 
 export interface CalculationWarning {
@@ -173,4 +186,43 @@ export interface CalculateResult {
   policy: Partial<PolicyTimeline>;
   warnings: CalculationWarning[];
   breakdown: BreakdownItem[];
+  overallConfidence: Confidence;
+  dutyRange: DutyRange;
+  totalEURMin: number;
+  totalEURMax: number;
+}
+
+export interface ProfitResult {
+  sellingPrice: number;
+  sellingPriceEUR: number;
+  totalCostEUR: number;
+  totalCostInCurrency: number;
+  profitEUR: number;
+  profitInCurrency: number;
+  profitMargin: number;
+  currency: string;
+  symbol: string;
+}
+
+export interface PricingResult {
+  targetMargin: number;
+  recommendedPriceEUR: number;
+  recommendedPriceInCurrency: number;
+  profitEUR: number;
+  profitInCurrency: number;
+  currency: string;
+  symbol: string;
+}
+
+export interface ScenarioConfig {
+  id: string;
+  label: string;
+  overrides: Partial<CalculationInput>;
+}
+
+export interface ScenarioResult {
+  config: ScenarioConfig;
+  result: CalculateResult;
+  isCheapest: boolean;
+  isMostExpensive: boolean;
 }

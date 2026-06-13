@@ -1,5 +1,24 @@
+import type { Currency, Confidence } from "@/types";
+
+export function findSymbol(currencies: Currency[], code: string): string {
+  return currencies.find((c) => c.code === code)?.symbol || code;
+}
+
 export function fmt(n: number): string {
   return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+export const CONFIDENCE_META: Record<
+  Confidence,
+  { icon: string; label: string; color: string }
+> = {
+  high: { icon: "✓", label: "高", color: "text-green-600" },
+  medium: { icon: "◐", label: "中", color: "text-amber-600" },
+  low: { icon: "◑", label: "低", color: "text-red-500" },
+};
+
+export function fmtPercent(ratio: number): string {
+  return (ratio * 100).toFixed(1) + "%";
 }
 
 export function formatDateCN(dateStr: string, fallback = "-"): string {
