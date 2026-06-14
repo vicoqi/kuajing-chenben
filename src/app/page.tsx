@@ -14,6 +14,7 @@ import InputForm from "@/components/calculator/InputForm";
 import ResultPanel from "@/components/calculator/ResultPanel";
 import FloatingCard from "@/components/calculator/FloatingCard";
 import ProfitPanel from "@/components/calculator/ProfitPanel";
+import FlowDiagram from "@/components/calculator/FlowDiagram";
 
 export default function Home() {
   const [rules, setRules] = useState<RulesConfig | null>(null);
@@ -21,7 +22,7 @@ export default function Home() {
   const [ratesLoaded, setRatesLoaded] = useState(false);
   const [isLive, setIsLive] = useState(true);
   const [result, setResult] = useState<CalculateResult | null>(null);
-  const [activeTab, setActiveTab] = useState<"input" | "result" | "profit">("input");
+  const [activeTab, setActiveTab] = useState<"input" | "result" | "profit" | "viz">("input");
   const [inputCurrency, setInputCurrency] = useState("CNY");
   const [baseInput, setBaseInput] = useState<CalculationInput | null>(null);
   const [copied, setCopied] = useState(false);
@@ -153,6 +154,14 @@ export default function Home() {
         >
           利润
         </button>
+        <button
+          onClick={() => setActiveTab("viz")}
+          className={`segmented-option flex-1 ${
+            activeTab === "viz" ? "segmented-option-active" : ""
+          }`}
+        >
+          流程
+        </button>
       </div>
 
       <div className="px-5">
@@ -197,6 +206,16 @@ export default function Home() {
             defaultCurrency={inputCurrency}
             baseInput={baseInput}
           />
+          <FloatingCard
+            result={result}
+            rates={rates}
+            currency={inputCurrency}
+            currencies={currencies}
+            onViewDetail={handleViewDetail}
+          />
+        </div>
+        <div style={{ display: activeTab === "viz" ? "block" : "none" }}>
+          <FlowDiagram result={result} />
           <FloatingCard
             result={result}
             rates={rates}
