@@ -69,7 +69,7 @@ export function parseStripePricingHtml(html: string): PaymentMethodRateRow[] {
 
   return [
     {
-      id: "stripe_standard_cards",
+      id: "stripe_international_cards",
       name: "Stripe Standard Cards",
       rate,
       checkoutRate: rate,

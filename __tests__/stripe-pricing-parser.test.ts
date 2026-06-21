@@ -17,7 +17,7 @@ describe("stripe pricing parser", () => {
 
     expect(parseStripePricingHtml(html)).toEqual([
       {
-        id: "stripe_standard_cards",
+        id: "stripe_international_cards",
         name: "Stripe Standard Cards",
         rate: 0.029,
         checkoutRate: 0.029,
